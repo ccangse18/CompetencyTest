@@ -4,6 +4,9 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from src.api.config import PROJECT_ROOT
+from src.app.pages_app import router as pages_router
 from postgrest.exceptions import APIError
 from supabase_auth.errors import AuthRetryableError
 
@@ -23,6 +26,9 @@ app.include_router(admin_router)
 app.include_router(support_router)
 app.include_router(recommend_router)
 app.include_router(chat_router)
+# HTML과 정적 파일을 API와 같은 서버에서 제공한다.
+app.include_router(pages_router)
+app.mount("/static", StaticFiles(directory=PROJECT_ROOT / "static"), name="static")
 
 
 @app.middleware("http")

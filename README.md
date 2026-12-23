@@ -1,6 +1,6 @@
 # 지원ON (SupportON)
 
-AI 기반 맞춤형 정부지원사업 추천 서비스다. 현재 인증·프로필·공고 수집/조회·맞춤 추천 및 대화형 프로필 보완 상담 API를 구현했다.
+AI 기반 맞춤형 정부지원사업 추천 서비스다. 현재 인증·프로필·공고 수집/조회·맞춤 추천·RAG 상담 API와 홈·회원가입·로그인 화면을 구현했다.
 요구사항은 [개인실습과제 요약서](지원ON_개인실습과제_요약서.md), 기존 구조 참고는 [reference.md](reference.md)를 따른다.
 
 ## 작업 규칙
@@ -37,6 +37,7 @@ CompetencyTest/
 │   ├── app/                    # HTTP 요청·인증·기능 조합
 │   │   ├── __init__.py
 │   │   ├── main.py             # FastAPI 통합 진입점
+│   │   ├── pages_app.py        # 공통 HTML 페이지 제공
 │   │   ├── auth_app.py
 │   │   ├── profile_app.py
 │   │   ├── support_app.py
@@ -62,6 +63,7 @@ CompetencyTest/
 │       ├── chat_model.py
 │       └── document_model.py
 ├── templates/                  # HTML 화면
+│   ├── layout.html            # 공통 머리말·본문·정적 파일
 │   ├── index.html
 │   ├── signup.html
 │   ├── login.html
@@ -87,7 +89,10 @@ CompetencyTest/
 │   ├── test_gov_support.py
 │   ├── test_recommend.py
 │   ├── test_chat.py
-│   └── test_rag.py
+│   ├── test_rag.py
+│   ├── test_pages.py
+│   ├── frontend.test.cjs
+│   └── frontend_preview.py
 ├── AGENTS.md
 ├── backend_plan.md
 ├── frontend_plan.md
@@ -139,7 +144,7 @@ SDK 사용 기준: [Supabase Python 초기화 문서](https://supabase.com/docs/
 ```
 
 [Swagger API 테스트](http://127.0.0.1:8000/docs), [서버 상태](http://127.0.0.1:8000/health)를 연다.
-현재 `/`에는 웹 화면이 없으므로 404가 정상이다.
+현재 `/`는 홈, `/login`은 로그인, `/signup`은 회원가입 화면이다. 다른 기능 화면은 이후 단계에서 연결한다.
 
 ## 인증과 프로필 직접 테스트
 
@@ -534,3 +539,48 @@ AI 추출 변경안은 현재 사용자 메시지 근거와 기존 필드 검증
 
 확인: answer에 공고별 대상·기간이 나오고 sources.quote에는 실제 대상 문구와 기간이 표시되어야 한다.
 검증: 자동 테스트 148개 통과, 실제 공고 문서 5건에서 대상·기간 인용 10개가 원문과 일치함을 확인했다.
+
+## 공통 화면과 회원가입·로그인
+
+서버를 재시작하고 [지원ON 홈](http://127.0.0.1:8000/), [회원가입](http://127.0.0.1:8000/signup), [로그인](http://127.0.0.1:8000/login)을 연다.
+HTML을 파일로 직접 열거나 Live Server로 실행하지 않는다. API와 같은 FastAPI 서버에서 제공한다.
+
+- layout.html에 공통 헤더·메뉴·상태 안내·푸터를 두고 index/login/signup.html은 페이지별 본문 조각으로 사용한다.
+- pages_app.py가 고정된 세 페이지를 string.Template로 렌더링하고 /static에서 CSS·JavaScript를 제공한다. Jinja2나 Node 빌드는 필요하지 않다.
+- 회원가입은 이메일·8자 이상 비밀번호·비밀번호 확인을 입력한다. 확인 값은 브라우저에서만 비교하고 API에 보내지 않는다.
+- 성공 후 인증 메일을 확인하고 로그인 화면으로 돌아온다. 화면의 안내는 실제 메일 수신이나 계정 신규 생성을 보장하는 문구가 아니다.
+- Supabase의 인증 완료 후 복귀 주소(Site URL/Redirect URL)는 프로젝트의 실제 로그인 URL에 맞춰 관리한다. 이번 코드에서 외부 Supabase 설정은 바꾸지 않았다.
+- 기존 계정이라면 새로 가입하지 말고 로그인한다.
+- 로그인 성공 시 홈으로 이동하고 /auth/me를 통해 계정을 확인해 이메일을 표시한다.
+- 제출 중에는 폼을 비활성화해 중복 요청을 막고 오류/네트워크 문제/메일 발송 제한을 화면에 안내한다.
+- 비밀번호 보기, 자동완성 속성, 명시적 라벨, 키보드 포커스, 모바일 배치를 기본 제공한다.
+- 프로필·AI 상담·공고·즐겨찾기 화면은 아직 연결하지 않았다. 다음은 AI 상담과 프로필 변경안 확인/승인 화면을 우선 연결한다.
+
+### 브라우저 인증 유지 범위
+
+현재 탭의 sessionStorage에 access_token과 expires_at만 저장한다. 비밀번호·refresh_token·서버용 키·관리자 키는 저장하지 않는다.
+새로고침과 같은 탭의 페이지 이동에서는 유지하고 탭을 닫으면 브라우저 정책에 따라 세션이 종료된다.
+만료 또는 /auth/me의 401 응답이면 저장된 토큰을 지우고 다시 로그인하도록 안내한다.
+로그아웃 버튼은 현재 탭의 토큰을 삭제한다. 다른 탭/기기의 세션 폐기나 서버 refresh token 철회는 아직 구현하지 않았다.
+자동 토큰 갱신은 없으므로 access_token이 만료되면 다시 로그인한다.
+실제 배포에서는 HTTPS와 보안 헤더, 서버 세션/쿠키 도입 여부를 별도 검토한다.
+
+### 검증
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+node --test tests/frontend.test.cjs
+```
+
+Python 테스트 153개와 JavaScript 테스트 10개가 통과했다.
+별도 모의 인증 서버로 브라우저의 가입 안내·입력 오류·로그인 실패/성공·유지·로그아웃과 모바일 배치를 확인했다.
+실제 가입이나 메일 발송, 개인 계정 로그인은 자동 테스트에서 수행하지 않았다.
+
+브라우저 검증 전용 서버 (실제 인증과 연결되지 않으므로 사용자 테스트/실서비스 실행용으로 사용하지 않는다):
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn tests.frontend_preview:create_preview_app --factory --host 127.0.0.1 --port 8766
+```
+
+테스트 전용 이메일 frontend@example.test와 비밀번호 frontend-test-only만 모의 처리한다. 실제 계정이나 인증 메일은 만들지 않는다.
+실제 서비스 실행은 기존 src.app.main:app과 .env 설정을 사용한다.

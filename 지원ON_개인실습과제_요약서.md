@@ -60,6 +60,7 @@ CompetencyTest/
 │   ├── app/                    # HTTP 요청·인증·기능 조합
 │   │   ├── __init__.py
 │   │   ├── main.py             # FastAPI 통합 진입점
+│   │   ├── pages_app.py        # 공통 HTML 페이지 제공
 │   │   ├── auth_app.py
 │   │   ├── profile_app.py
 │   │   ├── support_app.py
@@ -85,6 +86,7 @@ CompetencyTest/
 │       ├── chat_model.py
 │       └── document_model.py
 ├── templates/                  # HTML 화면
+│   ├── layout.html            # 공통 머리말·본문·정적 파일
 │   ├── index.html
 │   ├── signup.html
 │   ├── login.html
@@ -110,7 +112,10 @@ CompetencyTest/
 │   ├── test_gov_support.py
 │   ├── test_recommend.py
 │   ├── test_chat.py
-│   └── test_rag.py
+│   ├── test_rag.py
+│   ├── test_pages.py
+│   ├── frontend.test.cjs
+│   └── frontend_preview.py
 ├── AGENTS.md
 ├── backend_plan.md
 ├── frontend_plan.md
@@ -134,6 +139,7 @@ CompetencyTest/
 - 실제 상담 테이블은 `chat_history`이며, 기존 참고 예제의 `aichat` 테이블이나 `model` 컬럼을 추가하지 않는다.
 - RAG의 지원대상·신청기간 답변은 해당 문서 필드와 직접 연결된 발췌를 공고별로 제공하고, 정보가 없으면 원문 확인이 필요하다고 표시한다. 제목만으로 자격/기간을 입증하지 않는다.
 - Backend·Frontend는 각 계획서를 먼저 갱신하고, DB 변경은 스키마에 먼저 반영한다.
+- 홈·회원가입·로그인 공통 화면을 구현하고 기존 인증 API에 연결했다. 현재 탭 로그인 유지·만료/오류 안내를 제공한다. 이후 AI 상담과 프로필 변경안 승인 화면을 우선 연결한다.
 - 현재 인증·프로필·공고 수집/조회·맞춤 추천과 대화형 프로필 보완 상담을 구현했다. 상담에서 제안한 변경은 사용자 확인 후에만 반영하며 이후 추천을 실행할 수 있다. DB 컬럼 적용과 가상 Gemini 상담을 검증했다. 개인 상담 저장/승인 흐름은 실제 사용자 테스트 대상이다. 수집된 공고 요약 RAG 색인·검색·인용을 구현하고 실제 검증했다. 첨부 PDF 원문·화면 연결·배포는 후속 작업이다.
 
 ## 4. 테이블 구조

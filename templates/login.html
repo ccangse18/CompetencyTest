@@ -1,12 +1,32 @@
-<!doctype html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>로그인 | 지원ON</title>
-</head>
-<body>
-  <!-- 화면 구현 전 frontend_plan.md를 갱신한다. -->
-  <main><h1>로그인</h1><p>화면 구현 예정</p></main>
-</body>
-</html>
+<section class="auth-layout" aria-labelledby="login-title">
+  <div class="auth-intro">
+    <p class="eyebrow">다시 오셨군요</p>
+    <h1 id="login-title">로그인</h1>
+    <p class="lead">나의 상황을 이어서 정리하고<br>필요한 지원을 찾아보세요.</p>
+    <p class="muted">아직 계정이 없나요? <a href="/signup">회원가입하기</a></p>
+  </div>
+  <div id="signed-in-notice" class="panel" hidden><h2>이미 로그인되어 있습니다</h2><p>홈에서 현재 이용 상태를 확인하세요.</p><a class="button button-primary" href="/">홈으로 이동하기</a></div>
+  <div class="panel auth-panel">
+    <form id="login-form" data-auth-form="login">
+      <fieldset>
+        <legend class="sr-only">이메일과 비밀번호로 로그인</legend>
+        <div class="form-field">
+          <label for="email">이메일</label>
+          <input id="email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="254" required aria-describedby="email-help">
+          <p id="email-help" class="field-help">가입할 때 사용한 이메일을 입력해 주세요.</p>
+        </div>
+        <div class="form-field">
+          <label for="password">비밀번호</label>
+          <div class="password-input">
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+            <button class="password-toggle" type="button" data-password-toggle="password" aria-controls="password" aria-pressed="false" aria-label="비밀번호 보기">보기</button>
+          </div>
+        </div>
+        <button class="button button-primary button-full" type="submit" data-submit>로그인</button>
+      </fieldset>
+      <div id="form-message" class="notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
+    </form>
+    <p class="small-text">가입 후 받은 인증 메일을 먼저 확인해 주세요. 비밀번호 재설정 화면은 준비 중입니다.</p>
+    <p class="small-text">공용 기기에서는 이용을 마친 뒤 로그아웃해 주세요.</p>
+  </div>
+</section>

@@ -1,0 +1,35 @@
+"""공통 레이아웃에 페이지 본문을 넣어 HTML로 제공한다."""
+
+from html import escape
+from string import Template
+
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
+
+from src.api.config import PROJECT_ROOT
+
+
+router = APIRouter(include_in_schema=False)
+TEMPLATE_DIR = PROJECT_ROOT / "templates"
+
+
+def render_page(filename: str, title: str, page: str) -> HTMLResponse:
+    # filename은 아래 라우터의 고정값만 사용한다. 사용자 입력으로 파일을 열지 않는다.
+    layout = Template((TEMPLATE_DIR / "layout.html").read_text(encoding="utf-8"))
+    content = (TEMPLATE_DIR / filename).read_text(encoding="utf-8")
+    return HTMLResponse(layout.substitute(title=escape(title), page=page, content=content))
+
+
+@router.get("/", response_class=HTMLResponse)
+def home_page():
+    return render_page("index.html", "내게 맞는 지원을 찾는 시작", "home")
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page():
+    return render_page("login.html", "로그인", "login")
+
+
+@router.get("/signup", response_class=HTMLResponse)
+def signup_page():
+    return render_page("signup.html", "회원가입", "signup")

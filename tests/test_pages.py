@@ -1,0 +1,63 @@
+"""HTML/정적 파일 제공과 기존 인증 API 계약을 검증한다."""
+
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from src.app.main import app
+
+
+class PageTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+
+    def test_three_pages_share_layout_and_accessible_landmarks(self):
+        for path, heading in [("/", "필요한 지원을"), ("/login", "로그인"), ("/signup", "회원가입")]:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("text/html", response.headers["content-type"])
+                self.assertIn(heading, response.text)
+                self.assertEqual(response.text.count("<!doctype html>"), 1)
+                self.assertIn('lang="ko"', response.text)
+                self.assertIn('id="main"', response.text)
+                self.assertIn('/static/js/app.js', response.text)
+                self.assertIn('/static/css/style.css', response.text)
+                self.assertEqual(response.headers["cache-control"], "no-store")
+
+    def test_forms_have_correct_password_and_email_hints(self):
+        signup = self.client.get("/signup").text
+        login = self.client.get("/login").text
+        self.assertIn('minlength="8"', signup)
+        self.assertIn('autocomplete="new-password"', signup)
+        self.assertIn('name="password_confirm"', signup)
+        self.assertIn('autocomplete="current-password"', login)
+        self.assertIn('autocomplete="username"', login)
+        self.assertIn('인증 메일', signup)
+
+    def test_static_assets_are_served_and_private_paths_not_exposed(self):
+        for path in ["/static/js/app.js", "/static/css/style.css"]:
+            self.assertEqual(self.client.get(path).status_code, 200)
+        for path in ["/.env", "/static/../.env", "/templates/login.html", "/reference.md", "/private-page"]:
+            self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_query_text_is_not_inserted_into_template(self):
+        response = self.client.get("/login", params={"title": "<script>alert(1)</script>"})
+        self.assertNotIn("alert(1)", response.text)
+        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", response.text)
+        self.assertNotIn("GEMINI_API_KEY", response.text)
+
+    @patch("src.app.auth_app.auth_api.sign_up")
+    def test_signup_api_and_page_routes_do_not_collide(self, signup):
+        signup.return_value = SimpleNamespace(user=SimpleNamespace(id="11111111-1111-4111-8111-111111111111", email="test@example.com"), session=None)
+        response = self.client.post("/auth/signup", json={"email": "test@example.com", "password": "test-password"})
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.json()["session"])
+        self.assertEqual(self.client.get("/signup").status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()
