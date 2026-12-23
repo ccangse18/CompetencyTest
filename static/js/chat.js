@@ -46,7 +46,7 @@
     const recs = result.recommendations;
     if (recs) {
       if (!recs.items.length) parent.append(element("p",recs.message || "조건에 맞는 추천이 없습니다."));
-      recs.items.forEach(item => { const card = element("div",null,"recommendation-card"); link(card,item.program?.title || "지원사업",item.program?.source_url); card.append(element("p",`관련도 ${item.match_score}점 · 선정 확률이 아닙니다.`),element("p",item.reason)); parent.append(card); });
+      recs.items.forEach(item => { const card = element("div",null,"recommendation-card"); if (/^[\da-f-]{36}$/i.test(item.program_id)) { const detail = element("a",item.program?.title || "지원사업 상세"); detail.href = `/programs/${item.program_id}`; card.append(detail); } else card.append(element("span",item.program?.title || "지원사업")); card.append(element("p",`관련도 ${item.match_score}점 · 선정 확률이 아닙니다.`),element("p",item.reason)); if (item.program) window.SupportBookmarks.addButton(card,item.program_id); parent.append(card); });
       (recs.warnings || []).forEach(text => parent.append(element("p",text,"small-text")));
     }
     (result.warnings || []).forEach(text => parent.append(element("p",text,"notice")));

@@ -15,7 +15,7 @@ class PageTests(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def test_three_pages_share_layout_and_accessible_landmarks(self):
-        for path, heading in [("/", "필요한 지원을"), ("/login", "로그인"), ("/signup", "회원가입"), ("/chat", "AI 상담")]:
+        for path, heading in [("/", "필요한 지원을"), ("/login", "로그인"), ("/signup", "회원가입"), ("/chat", "AI 상담"), ("/recommendations", "맞춤 추천"), ("/bookmarks", "관심 공고"), ("/programs/22222222-2222-4222-8222-222222222222", "공고 상세")]:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -39,7 +39,7 @@ class PageTests(unittest.TestCase):
         self.assertIn('인증 메일', signup)
 
     def test_static_assets_are_served_and_private_paths_not_exposed(self):
-        for path in ["/static/js/app.js", "/static/js/chat.js", "/static/css/style.css"]:
+        for path in ["/static/js/app.js", "/static/js/chat.js", "/static/js/recommend.js", "/static/js/bookmark.js", "/static/css/style.css"]:
             self.assertEqual(self.client.get(path).status_code, 200)
         for path in ["/.env", "/static/../.env", "/templates/login.html", "/reference.md", "/private-page"]:
             self.assertEqual(self.client.get(path).status_code, 404)
@@ -49,6 +49,12 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("alert(1)", response.text)
         self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", response.text)
         self.assertNotIn("GEMINI_API_KEY", response.text)
+
+    def test_program_uuid_validation_and_api_routes(self):
+        self.assertEqual(self.client.get("/programs/not-a-uuid").status_code, 422)
+        self.assertEqual(self.client.post("/recommend/", json={"limit":5,"use_ai":False}).status_code, 401)
+        with patch("src.app.support_app.get_support_program", return_value=None):
+            self.assertEqual(self.client.get("/support/22222222-2222-4222-8222-222222222222").status_code, 404)
 
     @patch("src.app.auth_app.auth_api.sign_up")
     def test_signup_api_and_page_routes_do_not_collide(self, signup):

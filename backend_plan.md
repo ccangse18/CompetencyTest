@@ -196,3 +196,12 @@ RAG 검증: 테스트 139개 통과. 사용자 002 SQL 적용, 실제 문서 교
 ## 상담 Frontend 페이지 연결
 - [x] pages_app.py에 GET /chat HTML 제공을 추가한다. 기존 POST /chat/, GET /chat/me, 승인 API 계약은 유지한다.
 - 신규 DB/SQL·AI 호출 로직 변경 없이 기존 기능을 화면에 연결한다.
+## 추천·공고 상세 HTML 경로
+- [x] pages_app.py에서 GET /recommendations, /programs/{UUID} 제공. 기존 추천/공고 API 및 DB 구조 유지.
+## 관심 공고 북마크
+- [x] 기존 bookmarks 테이블/UNIQUE/RLS를 유지하고 본인 목록·상태·저장·해제 API 구현.
+- [x] 검증된 사용자 ID로 모든 조회/삭제 범위 제한. 중복 저장은 멱등 처리.
+- [x] 공고 없음/입력 검증/비로그인/다른 사용자 격리·중복 저장 테스트.
+- [x] GET /bookmarks HTML 제공. DB 스키마 변경 없음.
+
+검증: Python 162개·Node 17개 통과. 외부 호출 없는 모의 브라우저에서 로그인 복귀·빈 목록·상세 저장·새로고침 유지·목록·해제·모바일·로그아웃을 확인했다. 실제 개인 데이터는 변경하지 않았다.

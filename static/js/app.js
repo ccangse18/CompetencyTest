@@ -194,7 +194,8 @@
         if (confirm) confirm.value = "";
         if (data.session) {
           storeSession(data.session);
-          const destination = new URLSearchParams(window.location.search).get("next") === "chat" ? "/chat" : "/";
+          const next = new URLSearchParams(window.location.search).get("next");
+          const destination = next === "chat" ? "/chat" : next === "recommendations" ? "/recommendations" : next === "bookmarks" ? "/bookmarks" : "/";
           window.location.assign(destination);
         } else if (kind === "signup") {
           showMessage(message, "가입 요청을 처리했습니다. 받은 메일에서 이메일 인증을 마친 뒤 로그인해 주세요.", "success");

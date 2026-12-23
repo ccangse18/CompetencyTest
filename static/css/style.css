@@ -123,3 +123,17 @@ details summary { color:var(--primary); cursor:pointer; font-size:14px; padding-
 .chat-badge { font-size:12px; color:var(--muted); margin-bottom:10px; }
 button:disabled,textarea:disabled { cursor:not-allowed; }
 @media(max-width:800px) { .chat-workspace { grid-template-columns:1fr; } .chat-main { order:0; } .chat-sidebar { order:1; } .chat-intro h1 { font-size:30px; } .conversation-panel,.composer { padding:20px; } .site-nav { gap:10px; } .header-inner { flex-wrap:wrap; padding-block:12px; } .chat-sidebar { grid-template-columns:1fr; } .message-text { font-size:14px; } }
+/* 추천/공고 상세는 긴 공고 제목과 본문도 화면 안에서 줄바꿈한다. */
+.program-grid { display:grid; gap:16px; margin-block:18px; }
+.program-grid h3 { margin-top:0; font-size:20px; overflow-wrap:anywhere; }
+.program-copy { white-space:pre-wrap; overflow-wrap:anywhere; }
+.program-facts { display:grid; grid-template-columns:150px minmax(0,1fr); gap:12px 20px; }
+.program-facts dt { font-weight:700; }
+.program-facts dd { margin:0; overflow-wrap:anywhere; }
+#program-title { overflow-wrap:anywhere; }
+#recommend-workspace { display:grid; gap:24px; }
+#recommend-form { margin-top:20px; }
+#recommend-form select { font:inherit; padding:8px; margin:8px; }
+@media(max-width:800px) { .site-nav { flex-wrap:wrap; } .program-facts { grid-template-columns:1fr; gap:5px; } .program-facts dd { margin-bottom:12px; } }
+.bookmark-action { margin-top:14px; }
+.bookmark-action p { margin:6px 0 0; overflow-wrap:anywhere; }

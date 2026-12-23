@@ -1,6 +1,7 @@
 """공통 레이아웃에 페이지 본문을 넣어 HTML로 제공한다."""
 
 from html import escape
+from uuid import UUID
 from string import Template
 
 from fastapi import APIRouter
@@ -39,3 +40,19 @@ def signup_page():
 def chat_page():
     # HTML 경로는 GET /chat, 상담 전송 API는 POST /chat/다.
     return render_page("chat.html", "AI 상담", "chat")
+
+
+@router.get("/recommendations", response_class=HTMLResponse)
+def recommendations_page():
+    return render_page("recommend.html", "맞춤 추천", "recommendations")
+
+
+@router.get("/programs/{program_id}", response_class=HTMLResponse)
+def program_page(program_id: UUID):
+    # UUID 경로만 받는다. 실제 공고 존재 여부는 기존 상세 API에서 확인한다.
+    return render_page("program_detail.html", "공고 상세", "program")
+
+
+@router.get("/bookmarks", response_class=HTMLResponse)
+def bookmarks_page():
+    return render_page("bookmarks.html", "관심 공고", "bookmarks")

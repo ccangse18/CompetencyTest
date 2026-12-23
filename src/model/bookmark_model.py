@@ -1,1 +1,21 @@
-"""즐겨찾기 요청·응답 검증 모델 구현 예정. 실제 테이블은 sql/schema.sql에서 정의한다. 구현 전 backend_plan.md를 갱신한다."""
+"""관심 공고 목록과 저장 상태 응답. 사용자 ID는 인증 정보에서만 받는다."""
+from datetime import datetime
+from uuid import UUID
+from pydantic import BaseModel
+from src.model.support_model import SupportProgramResponse
+
+class BookmarkItem(BaseModel):
+    id: UUID
+    program_id: UUID
+    created_at: datetime
+    program: SupportProgramResponse | None = None
+
+class BookmarkListResponse(BaseModel):
+    items: list[BookmarkItem]
+    total: int
+    page: int
+    page_size: int
+
+class BookmarkState(BaseModel):
+    program_id: UUID
+    saved: bool
