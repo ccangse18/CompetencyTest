@@ -12,3 +12,10 @@ pgvector 확장을 extensions 스키마에 설치한다. 이미 다른 스키마
 사용자가 SQL 전체 적용 성공을 확인했으며 support_programs의 실제 읽기 조회 [] 반환도 확인했다. 사용자별 RLS 동작은 별도 검증이 필요하다.
 
 RLS 참고: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+## 대화형 프로필 상담 변경
+
+기존 프로젝트에는 migrations/001_chat_profile_proposal.sql 전체를 실행한다.
+chat_history.profile_proposal JSONB 컬럼 하나를 추가하며 기존 행은 NULL로 유지한다.
+새 프로젝트에는 최신 schema.sql을 실행하면 된다.
+사용자가 적용 성공을 보고했고 실제 컬럼 읽기도 확인했다.

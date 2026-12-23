@@ -59,6 +59,8 @@ create table if not exists public.chat_history (
     user_id uuid not null references auth.users(id) on delete cascade,
     question text not null,
     answer text not null,
+    -- 대화에서 제안한 프로필 변경안. 사용자 확인 전에는 profiles에 반영하지 않는다.
+    profile_proposal jsonb,
     created_at timestamptz not null default now()
 );
 

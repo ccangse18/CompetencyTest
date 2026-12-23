@@ -99,12 +99,16 @@ CompetencyTest/
 │   └── js/app.js
 ├── sql/
 │   ├── schema.sql              # 실제 테이블·제약·RLS
+│   ├── migrations/
+│   │   └── 001_chat_profile_proposal.sql
 │   └── README.md
 ├── tests/
 │   ├── __init__.py
 │   ├── test_db_config.py
 │   ├── test_auth_profile.py
-│   └── test_gov_support.py
+│   ├── test_gov_support.py
+│   ├── test_recommend.py
+│   └── test_chat.py
 ├── AGENTS.md
 ├── backend_plan.md
 ├── frontend_plan.md
@@ -127,7 +131,7 @@ CompetencyTest/
 - 예: `app/chat_app.py`에서 `db/chat.py`로 이전 상담 조회 → `api/llm_api.py`로 답변 생성 → `db/chat.py`로 상담 저장.
 - 실제 상담 테이블은 `chat_history`이며, 기존 참고 예제의 `aichat` 테이블이나 `model` 컬럼을 추가하지 않는다.
 - Backend·Frontend는 각 계획서를 먼저 갱신하고, DB 변경은 스키마에 먼저 반영한다.
-- 현재 환경 설정·DB 연결·회원 인증·프로필 CRUD 및 기업마당 공고 수집·조회 API를 구현했다. 회원 인증·프로필 저장은 사용자 실제 확인을 마쳤다. 기업마당은 키 발급 전이므로 실제 수집·저장은 미검증이다. AI·화면 연결·배포는 후속 작업이다.
+- 현재 인증·프로필·공고 수집/조회·맞춤 추천과 대화형 프로필 보완 상담을 구현했다. 상담에서 제안한 변경은 사용자 확인 후에만 반영하며 이후 추천을 실행할 수 있다. DB 컬럼 적용과 가상 Gemini 상담을 검증했다. 개인 상담 저장/승인 흐름은 실제 사용자 테스트 대상이다. 공고 문서 RAG·화면 연결·배포는 후속 작업이다.
 
 ## 4. 테이블 구조
 
@@ -195,6 +199,7 @@ CompetencyTest/
 | user_id | UUID (FK) | auth.users.id 참조 |
 | question | TEXT | 사용자 질문 |
 | answer | TEXT | AI 답변 |
+| profile_proposal | JSONB | 확인 전 프로필 변경안·근거·기준 버전·적용 상태 |
 | created_at | TIMESTAMPTZ | 상담일 |
 
 ### 4.6 support_documents — RAG 검색 문서

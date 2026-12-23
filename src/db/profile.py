@@ -43,3 +43,14 @@ def delete_profile(user_id: UUID) -> bool:
     # 프로필만 삭제한다. Supabase Auth 계정은 삭제하지 않는다.
     rows = get_client().table("profiles").delete().eq("user_id", str(user_id)).execute().data
     return bool(rows)
+
+
+def update_profile_if_version(user_id: UUID, data: dict, expected_version: str) -> dict | None:
+    # 상담 이후 다른 화면에서 수정한 프로필을 오래된 제안으로 덮어쓰지 않는다.
+    _check_fields(data)
+    record = {**data, "updated_at": datetime.now(timezone.utc).isoformat()}
+    rows = (
+        get_client().table("profiles").update(record)
+        .eq("user_id", str(user_id)).eq("updated_at", expected_version).execute().data
+    )
+    return rows[0] if rows else None

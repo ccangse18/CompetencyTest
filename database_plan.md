@@ -36,3 +36,23 @@
 - 재수집 시 updated_at은 수집 시각(UTC)으로 갱신한다. 원본 등록일을 뜻하지 않는다.
 - 신청기간 원문은 description에 보존한다. 지역 태그가 없으면 region은 null이다.
 - 테이블·컬럼·RLS 변경이나 SQL 재적용은 필요하지 않다.
+
+## 맞춤 추천 DB 검토
+- 기존 recommendations(user_id, program_id, match_score, reason, created_at)를 그대로 사용한다.
+- profiles와 공고를 조회하여 Python으로 순위를 계산하고 상위 결과만 단일 insert로 저장한다.
+- program_id는 DB의 support_programs UUID, user_id는 검증된 로그인 사용자 UUID다.
+- 추천 이력은 매 생성 요청마다 추가한다. 후보가 없으면 빈 추천 행을 만들지 않는다.
+- 생성 시의 점수와 이유를 이력에 저장한다. 공고 관계 조회는 최신 공고 내용을 반환한다.
+- 서비스 키가 RLS를 우회하므로 저장·조회 모두 서버가 검증한 user_id를 적용한다.
+- 스키마·RLS·인덱스 변경 없이 진행한다. SQL 재적용은 필요하지 않다.
+
+## 대화형 프로필 변경안
+- 기존 6개 테이블을 유지하고 chat_history.profile_proposal JSONB (NULL 허용)만 추가한다.
+- SQL 기준은 schema.sql이며 기존 DB 적용문은 sql/migrations/001_chat_profile_proposal.sql에 둔다.
+- 변경안 JSON은 status, profile_version, changes(필드/이전값/제안값/근거)를 보관한다.
+- 초기 상담은 question/answer에 저장하고 변경안 승인 전에는 profiles를 수정하지 않는다.
+- 기존 profiles.updated_at과 user_id를 WHERE 조건에 넣어 조건부 갱신한다.
+- 프로필 저장과 상담의 applied 표시, 추천 생성은 서로 별도 요청이다. 후속 실패를 응답 경고로 구분한다.
+- applied 표시가 실패해도 프로필 버전 변화로 같은 변경안의 재적용을 차단한다.
+- 기존 상담 행은 profile_proposal=NULL을 유지한다. 기존 데이터 삭제나 정책 변경 없음.
+- 사용자가 마이그레이션 적용 완료를 보고했고 실제 새 컬럼 읽기 조회도 성공했다. 실제 개인 프로필 수정은 자동 실행하지 않았다.

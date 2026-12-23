@@ -60,3 +60,16 @@ def search_support_programs(page=1, page_size=20, keyword=None, category=None, r
 def get_support_program(program_id: UUID) -> dict | None:
     rows = get_client().table("support_programs").select("*").eq("id", str(program_id)).limit(1).execute().data
     return rows[0] if rows else None
+
+
+def list_recommendation_candidates(today, limit: int = 501) -> list[dict]:
+    # 미마감 또는 마감일 미상의 공고를 최신 수집 순으로 제한하여 가져온다.
+    # 지역과 키워드 관련도는 app/recommend_app.py에서 비교한다.
+    if not 1 <= limit <= 501:
+        raise ValueError("추천 후보 조회 범위를 확인하세요.")
+    result = (
+        get_client().table("support_programs").select("*")
+        .or_(f"end_date.is.null,end_date.gte.{today.isoformat()}")
+        .order("updated_at", desc=True).order("id").limit(limit).execute()
+    )
+    return result.data

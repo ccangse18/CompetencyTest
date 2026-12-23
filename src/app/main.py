@@ -12,6 +12,8 @@ from src.app.admin_app import router as admin_router
 from src.app.support_app import router as support_router
 from src.app.auth_app import router as auth_router
 from src.app.profile_app import router as profile_router
+from src.app.recommend_app import router as recommend_router
+from src.app.chat_app import router as chat_router
 
 
 app = FastAPI(title="지원ON API", version="0.1.0")
@@ -19,6 +21,8 @@ app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(admin_router)
 app.include_router(support_router)
+app.include_router(recommend_router)
+app.include_router(chat_router)
 
 
 @app.middleware("http")
