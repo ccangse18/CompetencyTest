@@ -33,6 +33,21 @@
   }
 
   function apiErrorMessage(data, status, path = "/auth/login") {
+    if (path.startsWith("/admin/")) {
+      if (status === 401) return "로그인이 만료되었습니다. 다시 로그인해 주세요.";
+      if (status === 403) return "등록된 운영자 계정만 사용할 수 있습니다. 운영자 계정으로 다시 로그인하세요.";
+      if (status === 422 || status === 400) return "수집 건수·페이지·선택한 공고를 확인해 주세요.";
+      if (status === 503) return "서버 API 키 또는 DB 준비 상태를 확인해 주세요.";
+      const adminMessages = {
+        welfare_unauthorized:"복지 API 인증키와 활용신청 승인 상태를 확인해 주세요.",
+        welfare_rate_limited:"복지 API 호출 한도에 도달했습니다. 잠시 후 사용량을 확인해 주세요.",
+        welfare_no_valid_records:"저장할 복지 상세 자료를 확인하지 못했습니다. API 응답과 한도를 확인해 주세요.",
+        bizinfo_unauthorized:"기업마당 API 인증키와 사용 승인을 확인해 주세요.",
+        bizinfo_rate_limited:"기업마당 API 호출 한도를 확인해 주세요.",
+        rag_index_failed:"선택한 공고의 색인에 실패했습니다. Gemini 설정·사용량과 DB 준비 상태를 확인해 주세요.",
+      };
+      return adminMessages[data?.detail?.code] || "관리자 작업을 완료하지 못했습니다. 외부 API·DB 상태를 확인하세요. 일부 처리가 완료되었을 수 있으니 결과를 조회한 뒤 다시 실행하세요.";
+    }
     if (!path.startsWith("/auth/")) {
       if (status === 401) return "로그인이 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요.";
       if (status === 409) return "이미 반영했거나 프로필이 바뀐 변경안입니다. 최신 정보로 다시 상담해 주세요.";
@@ -61,10 +76,14 @@
     constructor(message, status) { super(message); this.status = status; }
   }
 
-  async function apiRequest(path, { method = "GET", body, authenticated = false, timeoutMs = 20000 } = {}) {
+  async function apiRequest(path, { method = "GET", body, authenticated = false, timeoutMs = 20000, adminKey } = {}) {
     if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
       throw new ApiError("현재 사이트의 API 경로만 사용할 수 있습니다.", 0);
     }
+    // 기존 관리자 키 옵션은 더 이상 허용하지 않는다. 운영자 여부는 서버가 검증한다.
+    const adminPaths = ["/admin/support-programs/sync", "/admin/welfare-programs/sync", "/admin/support-documents/index"];
+    if (adminKey !== undefined) throw new ApiError("관리자 키 방식은 종료되었습니다. 운영자 계정으로 로그인하세요.", 0);
+    if (adminPaths.includes(path) && !authenticated) throw new ApiError("운영자 로그인이 필요합니다.", 401);
     let requestToken = null;
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -75,7 +94,7 @@
       headers.Authorization = `Bearer ${requestToken}`;
     }
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), Math.max(1000, Math.min(timeoutMs, 120000)));
+    const timeout = setTimeout(() => controller.abort(), Math.max(1000, Math.min(timeoutMs, adminPaths.includes(path) ? 600000 : 120000)));
     try {
       // 상대 경로를 사용해 HTML과 같은 서버에만 요청한다.
       const response = await fetch(path, {
@@ -94,7 +113,7 @@
       return data;
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new ApiError("연결 결과를 확인하지 못했습니다. 인터넷 연결을 확인해 주세요. 가입 요청 중이었다면 인증 메일이 왔는지도 확인해 주세요.", 0);
+      throw new ApiError(path.startsWith("/admin/") ? "작업 결과를 확인하지 못했습니다. 처리가 이어지고 있을 수 있으니 목록과 결과를 확인한 뒤 다시 실행하세요." : "연결 결과를 확인하지 못했습니다. 인터넷 연결을 확인해 주세요. 가입 요청 중이었다면 인증 메일이 왔는지도 확인해 주세요.", 0);
     } finally { clearTimeout(timeout); }
   }
 
@@ -109,6 +128,7 @@
   function renderAuth(user = null, checking = false) {
     const hasSession = Boolean(readSession());
     authState = { user, status: user ? "authenticated" : checking ? "loading" : hasSession ? "unavailable" : "guest" };
+    document.querySelectorAll("[data-admin]").forEach(element => { element.hidden = user?.is_admin !== true; });
     document.querySelectorAll("[data-guest]").forEach(element => { element.hidden = Boolean(user); });
     const label = document.getElementById("account-label");
     label.hidden = !user && !checking;
@@ -195,7 +215,7 @@
         if (data.session) {
           storeSession(data.session);
           const next = new URLSearchParams(window.location.search).get("next");
-          const destination = next === "chat" ? "/chat" : next === "recommendations" ? "/recommendations" : next === "bookmarks" ? "/bookmarks" : "/";
+          const destination = next === "chat" ? "/chat" : next === "recommendations" ? "/recommendations" : next === "bookmarks" ? "/bookmarks" : next === "admin" ? "/admin" : "/";
           window.location.assign(destination);
         } else if (kind === "signup") {
           showMessage(message, "가입 요청을 처리했습니다. 받은 메일에서 이메일 인증을 마친 뒤 로그인해 주세요.", "success");

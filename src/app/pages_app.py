@@ -4,10 +4,11 @@ from html import escape
 from uuid import UUID
 from string import Template
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse
 
 from src.api.config import PROJECT_ROOT
+from src.app.admin_auth import require_admin
 
 
 router = APIRouter(include_in_schema=False)
@@ -61,3 +62,16 @@ def bookmarks_page():
 @router.get("/programs", response_class=HTMLResponse)
 def programs_page():
     return render_page("programs.html", "지원사업 찾기", "programs")
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def admin_page():
+    # 화면 진입과 실행 권한은 다르다. 실제 수집/색인은 기존 API에서 검증한다.
+    return render_page("admin.html", "공고 관리", "admin")
+
+
+@router.get("/admin/workspace", dependencies=[Depends(require_admin)])
+def admin_workspace():
+    # sessionStorage Bearer 방식은 페이지 이동에 인증 헤더를 붙이지 못한다.
+    # /admin은 안내 화면만 제공하고 실제 작업 폼은 검증된 fetch에만 전달한다.
+    return {"html": (TEMPLATE_DIR / "admin_workspace.html").read_text(encoding="utf-8")}

@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from uuid import UUID
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
@@ -67,3 +68,23 @@ def get_auth_settings() -> tuple[str, str]:
     if key.startswith("sb_secret_") or key == os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip():
         raise ValueError("SUPABASE_PUBLISHABLE_KEY에는 서버 전용 키를 사용할 수 없습니다.")
     return url, key
+
+
+def get_admin_user_ids() -> frozenset[UUID]:
+    """서버가 관리하는 운영자 목록. 비어 있으면 누구에게도 권한을 주지 않는다."""
+    raw = os.getenv("ADMIN_USER_IDS", "").strip()
+    if not raw:
+        return frozenset()
+    try:
+        # 일부 잘못된 항목만 무시하면 설정 실수를 놓치므로 전체를 거부한다.
+        return frozenset(UUID(item.strip()) for item in raw.split(","))
+    except (ValueError, AttributeError):
+        raise ValueError("ADMIN_USER_IDS에는 쉼표로 구분한 계정 UUID를 입력하세요.") from None
+
+
+def is_admin_user(user_id) -> bool:
+    # 잘못된 운영자 설정이 일반 회원의 /auth/me까지 중단시키지 않게 한다.
+    try:
+        return UUID(str(user_id)) in get_admin_user_ids()
+    except ValueError:
+        return False

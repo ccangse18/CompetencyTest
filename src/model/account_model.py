@@ -40,3 +40,8 @@ class AuthResponse(BaseModel):
     user: UserModel
     session: SessionModel | None = None
     message: str
+
+
+class CurrentUserResponse(UserModel):
+    # 회원 요청 모델에는 없는 서버 계산 값이다. DB 역할 컬럼을 추가하지 않는다.
+    is_admin: bool

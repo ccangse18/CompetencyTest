@@ -120,10 +120,10 @@ class WelfareRoutesTests(unittest.TestCase):
         self.client=TestClient(app);self.addCleanup(self.client.close);self.addCleanup(app.dependency_overrides.clear)
 
     @patch('src.app.admin_app.fetch_welfare_programs')
-    def test_sync_requires_login_and_admin_key(self,fetch):
+    def test_sync_requires_login_and_registered_operator(self,fetch):
         self.assertEqual(self.client.post('/admin/welfare-programs/sync',json={}).status_code,401)
         app.dependency_overrides[get_current_user]=lambda:SimpleNamespace(id='11111111-1111-4111-8111-111111111111')
-        with patch.dict(os.environ,{'ADMIN_API_KEY':'test-admin'}):
+        with patch.dict(os.environ,{'ADMIN_USER_IDS':''}):
             self.assertEqual(self.client.post('/admin/welfare-programs/sync',json={}).status_code,403)
         fetch.assert_not_called()
 

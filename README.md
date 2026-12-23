@@ -221,24 +221,24 @@ Auth API의 Supabase 오류는 `detail.code`와 `detail.message`로 구분한다
 
 ```dotenv
 BIZINFO_API_KEY=기업마당에서_발급받은_서비스_인증키
-ADMIN_API_KEY=직접_생성한_긴_무작위_비밀값
+ADMIN_USER_IDS=운영자_계정_UUID
 ```
 
-`ADMIN_API_KEY`는 공고를 저장할 수 있는 관리자 전용 비밀값이다. 일반 회원에게 제공하지 않는다.
+`ADMIN_USER_IDS`에 등록된 Supabase 사용자 UUID만 공고 수집·색인 권한을 갖는다. 이메일이나 회원이 수정 가능한 메타데이터는 사용하지 않는다.
 로컬에서 생성하려면 `.venv/Scripts/python.exe -c "import secrets; print(secrets.token_urlsafe(32))"`를 실행하고 출력값을 `.env`에 넣는다.
 기존 `CATALOG_ADMIN_KEY`는 참고 프로젝트의 상품 관리용 변수이며 지원ON 수집에는 사용하지 않는다.
 저장 후 서버를 재시작한다.
 
 | 메서드 | 경로 | 기능 | 권한 |
 |---|---|---|---|
-| POST | /admin/support-programs/sync | 기업마당 공고 수집·저장 | 로그인 토큰 + X-Admin-Key 모두 필요 |
+| POST | /admin/support-programs/sync | 기업마당 공고 수집·저장 | 등록된 운영자의 로그인 토큰 필요 |
 | GET | /support/ | 저장된 공고 목록·검색·필터 | 공개 |
 | GET | /support/{program_id} | 저장된 공고 상세 | 공개 |
 
 Swagger 실행 순서:
 
 1. `/auth/login`으로 로그인하고 Authorize의 HTTPBearer에 access_token을 넣는다.
-2. 같은 Authorize 창의 AdminKey에 `.env`의 ADMIN_API_KEY 값을 넣는다. Supabase 서버 키가 아니다.
+2. 로그인 계정의 UUID가 서버 `.env`의 ADMIN_USER_IDS에 등록되어 있어야 한다. 별도 관리자 키는 사용하지 않는다.
 3. `POST /admin/support-programs/sync`에서 아래 입력으로 실행한다. 실제 API 키가 있어야 한다.
 
 ```json
@@ -447,7 +447,7 @@ GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 
 ### 관리자 문서 색인
 
-POST /admin/support-documents/index는 로그인 토큰과 AdminKey가 모두 필요하다.
+POST /admin/support-documents/index는 ADMIN_USER_IDS에 등록된 운영자의 로그인 토큰이 필요하다.
 먼저 공고 수집을 마친 뒤 아래와 같이 실행한다.
 
 ```json
@@ -683,7 +683,7 @@ DELETE 응답은 200 JSON `{ "program_id": "...", "saved": false }`다.
 1. 위 공식 공공데이터포털 페이지에서 **중앙부처복지서비스 활용신청**을 한다.
 2. 발급된 일반 인증키(Decoding)를 루트 `.env`에 `WELFARE_API_KEY=...`로 저장한다. 기업마당·Supabase 키와 별개이며 채팅이나 Git에 공개하지 않는다.
 3. 서버를 재시작한다. 현재 개발 검증에서는 이 키가 없어 실제 수집·응답 검증을 수행하지 않았다.
-4. `/docs`에서 기존 방식으로 로그인 토큰과 `AdminKey`를 입력하고 **POST /admin/welfare-programs/sync**를 실행한다.
+4. `/docs`의 HTTPBearer에 등록된 운영자의 로그인 토큰을 입력하고 **POST /admin/welfare-programs/sync**를 실행한다.
 
 처음에는 적은 건수로 확인한다. 예:
 
@@ -724,3 +724,51 @@ DELETE 응답은 200 JSON `{ "program_id": "...", "saved": false }`다.
 검증: Python 181개·Node 18개(총 199개) 통과. 다문화 검색·출처 구분·빈 결과·상세·관심 저장·모바일 가로 넘침 없음을 모의 브라우저에서 확인했다.
 
 실제 복지 API 연결 후속 검증: 인증키 설정 후 다문화 키워드 전체 21건 중 3건(아이돌봄서비스·온가족보듬사업·지역아동센터 지원)의 목록·상세 수집과 Supabase 저장/재조회를 확인했다. 한글 데이터도 정상이다. 전체 복지 자료 수집이나 신규 자료 RAG 색인은 이번 소량 검증에서 수행하지 않았다. 앞 절의 키 미설정/실제 수집 미검증 설명은 최초 구현 당시 상태다.
+
+
+### 운영자 전용 관리자 화면
+
+관리자 페이지: `http://127.0.0.1:8000/admin`.
+서버 `.env`의 `ADMIN_USER_IDS`에 등록된 계정으로 로그인하면 **공고 관리** 메뉴가 표시된다.
+이메일·비밀번호 로그인은 일반 회원과 동일하며, 서버가 Supabase에서 검증한 UUID로 운영자 여부를 판단한다.
+
+```dotenv
+ADMIN_USER_IDS=운영자_계정의_Supabase_UUID
+```
+
+UUID는 Supabase → Authentication → Users에서 해당 계정의 User UID를 복사한다.
+여러 명이면 쉼표로 구분한다. 누구를 운영자로 할지는 서버 관리자가 정한다.
+새 회원이나 첫 로그인 계정을 자동으로 운영자로 등록하지 않는다.
+`.env` 변경 후 서버를 재시작한다. 권한 회수는 UUID 제거 후 재시작하며, 남아 있는 로그인 토큰도 다음 관리자 API 요청부터 거부된다.
+사용자가 저장한 현재 설정은 형식 검사를 통과했고 운영자 UUID 1개가 등록된 것을 값 노출 없이 확인했다.
+기존 `ADMIN_API_KEY`/`X-Admin-Key` 인증은 종료했다. `.env`에 과거 키가 남아 있어도 권한 판단에 사용하지 않으며 브라우저에 입력할 필요가 없다.
+
+1. 서버 재시작 후 등록된 운영자 계정으로 로그인한다.
+2. **공고 관리**에서 생활·복지 또는 창업·기업 수집 종류와 건수·검색 조건을 선택하고 **수집 실행**을 누른다.
+3. 복지는 페이지 입력을 지원하며 **다음 페이지 조건 넣기**는 조건만 바꾼다. 실제 수집은 다시 실행 버튼을 눌러야 한다.
+4. 저장 자료의 이름·출처·페이지를 확인하고, AI 상담 검색에 쓸 자료를 최대 10개 선택해 **선택한 자료 AI 색인**을 누른다.
+5. 수집·색인의 성공/건너뜀/부분 실패 결과를 확인한다. 색인에는 Gemini 임베딩 사용량·비용이 발생할 수 있다.
+
+기존처럼 복지는 최대 20건, 기업마당은 최대 100건이고, 색인은 선택한 공고 최대 10개만 실행한다.
+목록에는 해당 출처의 최신 저장 자료가 표시되므로 이번에 수집한 자료만을 뜻하지 않는다.
+목록 페이지를 바꾸면 선택이 초기화된다. 수집과 색인은 자동으로 이어서 실행하지 않는다.
+오래 걸리는 관리자 작업은 최대 10분 응답을 기다리며, 통신 실패 후 자동 재요청하지 않는다.
+
+`/auth/me`의 `is_admin`은 서버가 계산하며 브라우저 저장소에 역할 정보를 저장하지 않는다.
+일반 회원과 비로그인 사용자는 관리자 메뉴가 보이지 않는다. 직접 `/admin`에 들어가도 로그인/권한 안내만 제공한다.
+sessionStorage의 Bearer 토큰은 일반 페이지 이동에 자동 첨부되지 않으므로 `/admin` 자체는 진입 안내 틀이다.
+실제 관리자 작업 폼은 **GET /admin/workspace**에서 검증된 운영자 요청에만 제공한다.
+수집·색인 API도 같은 `require_admin` 의존성으로 매번 검증한다. 화면 숨김만으로 보호하지 않는다.
+로그아웃·계정 변경·권한 확인 실패 시 작업 화면과 결과를 제거한다.
+
+빈 ADMIN_USER_IDS는 모든 계정의 관리자 작업을 거부한다. 잘못된 UUID가 있으면 관리자 요청은 503으로 거부하고 /auth/me는 is_admin=false로 처리해 일반 회원 기능은 유지한다.
+사용자 프로필/테이블/RLS 변경은 없으며 추가 SQL 실행은 필요 없다.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+node --test tests/frontend.test.cjs tests/chat.test.cjs tests/recommend_frontend.test.cjs tests/admin_frontend.test.cjs
+```
+
+검증: Python 190개·Node 23개(총 213개) 통과.
+모의 브라우저에서 운영자 메뉴·권한 확인 후 폼 로드·키 없는 수집/색인·로그아웃 제거·일반회원 직접 진입 및 새로고침 차단을 확인했다.
+자동 검증에서 실제 계정 로그인·공고 수집·Gemini 색인·DB 데이터 변경은 실행하지 않았다.

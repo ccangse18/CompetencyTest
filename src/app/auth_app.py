@@ -8,6 +8,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from supabase_auth.errors import AuthApiError
 
 from src.api import auth_api
+from src.api.config import is_admin_user
+from src.model.account_model import CurrentUserResponse
 from src.model.account_model import AuthResponse, LoginModel, SessionModel, SignupModel, UserModel
 
 
@@ -107,6 +109,6 @@ def login(body: LoginModel, response: Response):
     return _response(result, signup=False)
 
 
-@router.get("/me", response_model=UserModel)
+@router.get("/me", response_model=CurrentUserResponse)
 def me(user: CurrentUser):
-    return user
+    return CurrentUserResponse(id=user.id, email=user.email, is_admin=is_admin_user(user.id))

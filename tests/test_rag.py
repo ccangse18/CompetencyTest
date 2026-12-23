@@ -238,8 +238,8 @@ class RAGRouteTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
-        self.headers = {"Authorization": "Bearer token", "X-Admin-Key": "admin-secret"}
-        env = patch.dict(os.environ, {"ADMIN_API_KEY": "admin-secret"})
+        self.headers = {"Authorization": "Bearer token"}
+        env = patch.dict(os.environ, {"ADMIN_USER_IDS": USER_ID})
         env.start()
         self.addCleanup(env.stop)
         targets = [
@@ -306,7 +306,8 @@ class RAGRouteTests(unittest.TestCase):
     @patch("src.app.admin_app.document_db.get_index_programs")
     def test_index_requires_both_admin_and_login(self, programs):
         self.assertEqual(self.client.post("/admin/support-documents/index", headers={"X-Admin-Key": "admin-secret"}, json={}).status_code, 401)
-        self.assertEqual(self.client.post("/admin/support-documents/index", headers={"Authorization": "Bearer token"}, json={}).status_code, 403)
+        with patch.dict(os.environ, {"ADMIN_USER_IDS": ""}):
+            self.assertEqual(self.client.post("/admin/support-documents/index", headers={"Authorization": "Bearer token"}, json={}).status_code, 403)
         programs.assert_not_called()
 
     @patch("src.app.admin_app.document_db.replace_documents", return_value=1)

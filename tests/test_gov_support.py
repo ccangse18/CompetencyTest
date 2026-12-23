@@ -178,25 +178,26 @@ class SupportRouteTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
-        env = patch.dict(os.environ, {"ADMIN_API_KEY": "admin-secret"})
+        env = patch.dict(os.environ, {"ADMIN_USER_IDS": USER_ID})
         env.start()
         self.addCleanup(env.stop)
         auth = patch("src.app.auth_app.auth_api.get_user", return_value=SimpleNamespace(id=USER_ID, email="user@example.com"))
         auth.start()
         self.addCleanup(auth.stop)
-        self.headers = {"Authorization": "Bearer test-token", "X-Admin-Key": "admin-secret"}
+        self.headers = {"Authorization": "Bearer test-token"}
 
     @patch("src.app.admin_app.fetch_support_programs")
-    def test_admin_requires_login_and_separate_key(self, fetch):
+    def test_admin_requires_login_and_registered_uuid(self, fetch):
         path = "/admin/support-programs/sync"
         self.assertEqual(self.client.post(path, json={}, headers={"X-Admin-Key": "admin-secret"}).status_code, 401)
-        self.assertEqual(self.client.post(path, json={}, headers={"Authorization": "Bearer test-token"}).status_code, 403)
-        self.assertEqual(self.client.post(path, json={}, headers={**self.headers, "X-Admin-Key": "wrong"}).status_code, 403)
+        with patch.dict(os.environ, {"ADMIN_USER_IDS": ""}):
+            self.assertEqual(self.client.post(path, json={}, headers=self.headers).status_code, 403)
+            self.assertEqual(self.client.post(path, json={}, headers={**self.headers, "X-Admin-Key": "old-key"}).status_code, 403)
         fetch.assert_not_called()
 
     @patch("src.app.admin_app.fetch_support_programs")
-    def test_missing_admin_key_is_503(self, fetch):
-        with patch.dict(os.environ, {"ADMIN_API_KEY": ""}):
+    def test_invalid_admin_uuid_config_is_503(self, fetch):
+        with patch.dict(os.environ, {"ADMIN_USER_IDS": "invalid-uuid"}):
             response = self.client.post("/admin/support-programs/sync", headers=self.headers, json={})
         self.assertEqual(response.status_code, 503)
         fetch.assert_not_called()

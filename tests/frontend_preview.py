@@ -1,6 +1,7 @@
 """브라우저 확인 전용 로컬 테스트 서버. 실제 Supabase를 호출하지 않는다."""
 
 import time
+import os
 from types import SimpleNamespace
 
 from fastapi.responses import JSONResponse
@@ -11,8 +12,11 @@ def create_preview_app():
     from src.api import auth_api
     from src.app.main import app
 
+    # 검증 전용 프로세스의 합성 운영자 UUID. 실제 .env는 수정하지 않는다.
+    os.environ["ADMIN_USER_IDS"] = "11111111-1111-4111-8111-111111111111"
+
     def user(email="frontend@example.test"):
-        return SimpleNamespace(id="11111111-1111-4111-8111-111111111111", email=email)
+        return SimpleNamespace(id="99999999-9999-4999-8999-999999999999" if email.startswith("member") else "11111111-1111-4111-8111-111111111111", email=email)
 
     signed_in_user = user()
     def signin(email, password):
@@ -56,6 +60,21 @@ def create_preview_app():
     async def preview_only(request, call_next):
         nonlocal profile
         path = request.url.path
+        if path.startswith("/admin/"):
+            if request.headers.get("authorization") != "Bearer frontend-test-access":
+                return JSONResponse(status_code=401,content={"detail":"Login required"})
+            if signed_in_user.id != "11111111-1111-4111-8111-111111111111":
+                return JSONResponse(status_code=403,content={"detail":"Operator required"})
+            if path == "/admin/workspace":
+                return await call_next(request)
+            body = await request.json()
+            if path == "/admin/welfare-programs/sync":
+                return JSONResponse(content={"received_count":3,"saved_count":2,"skipped_count":0,"duplicate_count":0,"page":body.get("page",1),"total_count":21,"has_more":True,"detail_failed_count":1,"warnings":["모의 자료: 상세 실패 1건은 저장에서 제외했습니다."],"message":"수집 완료"})
+            if path == "/admin/support-programs/sync":
+                return JSONResponse(content={"received_count":3,"saved_count":3,"skipped_count":0,"duplicate_count":0,"message":"수집 완료"})
+            if path == "/admin/support-documents/index":
+                return JSONResponse(content={"indexed_programs":1,"indexed_chunks":2,"skipped_programs":0,"truncated_programs":0,"failed_programs":[],"message":"색인 완료"})
+            return JSONResponse(status_code=404,content={"detail":"Preview only"})
         if path.startswith("/bookmark/"):
             if request.headers.get("authorization") != "Bearer frontend-test-access":
                 return JSONResponse(status_code=401,content={"detail":"Login required"})
@@ -122,7 +141,7 @@ def create_preview_app():
                 proposal.update(status="applied",applied_fields=body["fields"])
                 return JSONResponse(content={"profile":profile,"applied_fields":body["fields"],"recommendations":{"items":[],"warnings":[],"message":"조건에 맞는 추천이 없습니다."} if body.get("run_recommendations") else None,"warnings":[],"message":"선택한 프로필 변경을 저장했습니다."})
             return JSONResponse(status_code=404,content={"detail":"Preview only"})
-        if not path.startswith("/programs/") and path not in {"/", "/programs", "/bookmarks", "/recommendations", "/chat", "/login", "/signup", "/auth/login", "/auth/signup", "/auth/me"} and not path.startswith("/static/"):
+        if not path.startswith("/programs/") and path not in {"/", "/admin", "/programs", "/bookmarks", "/recommendations", "/chat", "/login", "/signup", "/auth/login", "/auth/signup", "/auth/me"} and not path.startswith("/static/"):
             return JSONResponse(status_code=404, content={"detail": "Preview only"})
         return await call_next(request)
 
