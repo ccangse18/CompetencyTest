@@ -36,7 +36,7 @@ class ChatAIDraft(BaseModel):
     answer: ShortText
     follow_up_questions: list[ShortText] = Field(max_length=3)
     profile_updates: list[AIProfileUpdate] = Field(max_length=8)
-    citations: list[AIQuote] = Field(default_factory=list, max_length=5)
+    citations: list[AIQuote] = Field(default_factory=list, max_length=15)
 
 
 class ProfileChange(BaseModel):

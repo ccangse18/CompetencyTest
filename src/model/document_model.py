@@ -2,6 +2,7 @@
 
 from datetime import date
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -45,6 +46,8 @@ class AIQuote(BaseModel):
 
 
 class CitationSource(BaseModel):
+    # 구 이력은 field가 없으므로 null로 읽는다.
+    field: Literal["eligibility", "period", "description", "category", "region", "organization"] | None = None
     source_id: UUID
     program_id: UUID
     title: str

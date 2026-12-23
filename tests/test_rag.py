@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
 
 from src.api.rag_api import RAGError, build_document_chunks, embed_texts, validate_vector
-from src.app.chat_app import retrieve_chat_sources, validate_citations
+from src.app.chat_app import retrieve_chat_sources, validate_citations, build_targeted_answer, quote_candidates, requested_evidence_fields
 from src.app.main import app
 from src.db import document as document_db
 from src.model.chat_model import ChatAIDraft
@@ -162,6 +162,78 @@ class CitationTests(unittest.TestCase):
         self.assertNotIn("private", warnings[0])
 
 
+class RequestedEvidenceTests(unittest.TestCase):
+    def test_question_intent(self):
+        self.assertEqual(requested_evidence_fields("지원대상과 신청기간을 알려주세요"), ["eligibility", "period"])
+        self.assertEqual(requested_evidence_fields("누가 신청하고 언제 마감하나요?"), ["eligibility", "period"])
+        self.assertEqual(requested_evidence_fields("사업 내용을 설명해 주세요"), [])
+
+    def test_per_program_targets_and_periods_use_actual_field_quotes(self):
+        first = DOC.model_copy(update={"content": DOC.content + "\n접수 시작일: 2026-12-01\n접수 마감일: 2026-12-31"})
+        second = DOC.model_copy(update={"source_id": UUID(CID), "program_id": UUID(USER_ID), "title": "다른 지원사업", "content": "공고명: 다른 지원사업\n신청대상 요약: 중소기업\n신청기간(원문): 상시 접수"})
+        answer, sources, warnings = build_targeted_answer([first, second], ["eligibility", "period"])
+        self.assertIn("지원대상(요약): 예비창업자", answer)
+        self.assertIn("지원대상(요약): 중소기업", answer)
+        self.assertIn("2026-12-01 ~ 2026-12-31", answer)
+        self.assertIn("신청기간: 상시 접수", answer)
+        self.assertEqual(len(sources), 5)
+        self.assertEqual(warnings, [])
+        for source in sources:
+            self.assertIn(source.field, {"eligibility", "period"})
+            self.assertFalse(source.quote.startswith("공고명:"))
+            actual = first if source.source_id == first.source_id else second
+            self.assertIn(source.quote, actual.content)
+
+    def test_missing_period_is_not_inferred_as_open_ended(self):
+        answer, sources, warnings = build_targeted_answer([DOC], ["eligibility", "period"])
+        self.assertIn("신청기간: 수집된 자료에서 확인하지 못했습니다", answer)
+        self.assertNotIn("상시 접수", answer)
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0].field, "eligibility")
+        self.assertTrue(warnings)
+
+    def test_one_date_does_not_invent_the_other_date(self):
+        for line in ["접수 시작일: 2026-12-01", "접수 마감일: 2026-12-31"]:
+            doc = DOC.model_copy(update={"content": line})
+            answer, sources, _ = build_targeted_answer([doc], ["period"])
+            self.assertIn("수집 자료에 없습니다", answer)
+            self.assertEqual(sources[0].quote, line)
+            self.assertNotIn(" ~ ", answer)
+
+    def test_unknown_period_raw_text_is_preserved(self):
+        doc = DOC.model_copy(update={"content": "공고 내용 요약: 교육 지원\n신청기간(원문): 예산 소진 시까지"})
+        answer, sources, _ = build_targeted_answer([doc], ["period"])
+        self.assertIn("예산 소진 시까지", answer)
+        self.assertEqual(sources[0].quote, "신청기간(원문): 예산 소진 시까지")
+
+    def test_multiple_chunks_are_combined_without_duplicate_program(self):
+        second = DOC.model_copy(update={"source_id": UUID(CID), "content": "접수 시작일: 2026-12-01\n접수 마감일: 2026-12-31"})
+        answer, sources, warnings = build_targeted_answer([DOC, second], ["eligibility", "period"])
+        self.assertEqual(answer.count(DOC.title), 1)
+        self.assertEqual(len(sources), 3)
+        self.assertEqual(str(sources[0].source_id), SID)
+        self.assertEqual(str(sources[1].source_id), CID)
+        self.assertEqual(warnings, [])
+
+    def test_title_only_is_not_enough_for_any_content_answer(self):
+        title_doc = DOC.model_copy(update={"content": "공고명: " + DOC.title})
+        answer, sources, warnings = build_targeted_answer([title_doc], ["eligibility", "period"])
+        self.assertEqual((answer, sources), ("", []))
+        self.assertTrue(warnings)
+        self.assertEqual(quote_candidates(title_doc, []), [])
+        for quote in ["공고명: " + DOC.title, DOC.title, "창업 교육"]:
+            draft = ChatAIDraft.model_validate({**DRAFT_DATA, "citations": [{"source_id": SID, "quote": quote}]})
+            self.assertEqual(validate_citations(draft, [title_doc]), ([], True))
+
+    def test_distinct_field_quotes_from_same_source_are_allowed(self):
+        doc = DOC.model_copy(update={"content": DOC.content + "\n접수 마감일: 2026-12-31"})
+        draft = ChatAIDraft.model_validate({**DRAFT_DATA, "citations": [{"source_id": SID, "quote": "신청대상 요약: 예비창업자"}, {"source_id": SID, "quote": "접수 마감일: 2026-12-31"}]})
+        sources, bad = validate_citations(draft, [doc])
+        self.assertFalse(bad)
+        self.assertEqual([source.field for source in sources], ["eligibility", "period"])
+        self.assertEqual(quote_candidates(doc, ["period"]), ["접수 마감일: 2026-12-31"])
+
+
 class RAGRouteTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
@@ -192,6 +264,22 @@ class RAGRouteTests(unittest.TestCase):
         self.assertEqual(response.json()["sources"][0]["source_id"], SID)
         self.assertIn(DOC.source_url, response.json()["answer"])
         self.assertEqual(self.save.call_args.args[4][0]["quote"], "신청대상 요약: 예비창업자")
+
+    def test_target_question_ignores_title_only_and_wrong_model_facts(self):
+        self.ai.return_value = ChatAIDraft.model_validate({**DRAFT_DATA, "answer": "지원대상은 모두 중소기업이며 2020-01-01에 마감됩니다.", "citations": [{"source_id": SID, "quote": "공고명: " + DOC.title}]})
+        response = self.client.post("/chat/", headers=self.headers, json={"message": "지원대상과 신청기간을 알려주세요"})
+        self.assertEqual(response.status_code, 201)
+        result = response.json()
+        self.assertEqual(result["rag_status"], "matched")
+        self.assertIn("지원대상(요약): 예비창업자", result["answer"])
+        self.assertIn("신청기간: 수집된 자료에서 확인하지 못했습니다", result["answer"])
+        self.assertNotIn("2020-01-01", response.text)
+        self.assertNotIn("모두 중소기업", response.text)
+        self.assertEqual(result["sources"][0]["field"], "eligibility")
+        self.assertEqual(self.save.call_args.args[4][0]["field"], "eligibility")
+        context = self.ai.call_args.args[0]
+        self.assertEqual(context["requested_evidence_fields"], ["eligibility", "period"])
+        self.assertNotIn("공고명:", " ".join(context["retrieved_documents"][0]["quote_candidates"]))
 
     def test_fabricated_quote_discards_specific_answer(self):
         self.ai.return_value = ChatAIDraft.model_validate({**DRAFT_DATA, "answer": "지원금 1억원을 받습니다.", "follow_up_questions": ["가짜사업 1억원을 받으시겠어요?"], "citations": [{"source_id": SID, "quote": "없는 인용문"}]})

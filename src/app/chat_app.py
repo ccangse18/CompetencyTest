@@ -133,6 +133,118 @@ def _source_url(value: str | None) -> str | None:
     return None
 
 
+def requested_evidence_fields(message: str) -> list[str]:
+    fields = []
+    if re.search(r"대상|자격|누가|누구", message):
+        fields.append("eligibility")
+    if re.search(r"기간|마감|언제|시작일|종료일|기한|일정|접수일|신청일", message):
+        fields.append("period")
+    return fields
+
+
+def _document_line(content: str, label: str):
+    # 실제 색인 문서의 라벨을 읽는다. 없는 필드를 AI에게 채우게 하지 않는다.
+    match = re.search(r"^" + re.escape(label) + r":[ \t]*([^\r\n]+)", content, re.MULTILINE)
+    if not match:
+        return None
+    quote = match.group(0).strip()
+    value = match.group(1).strip()
+    if not value or value.casefold() in {"null", "none"}:
+        return None
+    if len(quote) > 600:
+        quote = quote[:600]
+        value = quote.split(":", 1)[1].strip() + "… (일부 발췌)"
+    return {"quote": quote, "value": value}
+
+
+def _period_evidence(content: str):
+    # '예산 소진 시까지' 등 원문 기간이 있으면 그대로 표시한다.
+    # 라벨이 본문 접두어 뒤에 오는 경우에도 실제 문자열 위치에서 발췌한다.
+    match = re.search(r"신청기간\(원문\):[ \t]*([^\r\n]+)", content)
+    if match and match.group(1).strip():
+        quote = match.group(0).strip()[:600]
+        return {"value": quote.split(":", 1)[1].strip(), "quotes": [quote]}
+    start = _document_line(content, "접수 시작일")
+    end = _document_line(content, "접수 마감일")
+    if start and end:
+        return {"value": f"{start['value']} ~ {end['value']}", "quotes": [start["quote"], end["quote"]]}
+    if start:
+        return {"value": f"시작일 {start['value']} / 마감일은 수집 자료에 없습니다.", "quotes": [start["quote"]]}
+    if end:
+        return {"value": f"마감일 {end['value']} / 시작일은 수집 자료에 없습니다.", "quotes": [end["quote"]]}
+    return None
+
+
+def _citation(doc, quote: str, field: str | None = None):
+    return CitationSource(
+        source_id=doc.source_id, program_id=doc.program_id, title=doc.title,
+        quote=quote, field=field, source_url=_source_url(doc.source_url), similarity=doc.similarity,
+    )
+
+
+def build_targeted_answer(documents, requested: list[str]):
+    sources = []
+    sections = []
+    missing = False
+    # 같은 공고의 대상과 기간이 서로 다른 조각에 있어도 한 공고로 묶는다.
+    grouped = {}
+    for document in documents:
+        grouped.setdefault(str(document.program_id), []).append(document)
+    for program_documents in grouped.values():
+        doc = program_documents[0]
+        content = "\n".join(item.content for item in program_documents)
+        target = _document_line(content, "신청대상 요약")
+        period = _period_evidence(content)
+        evidence = {
+            "eligibility": {"value": target["value"], "quotes": [target["quote"]]} if target else None,
+            "period": period,
+        }
+        if not any(evidence[field] for field in requested):
+            missing = True
+            continue
+        lines = [doc.title]
+        for field in requested:
+            label = "지원대상(요약)" if field == "eligibility" else "신청기간"
+            item = evidence[field]
+            if item is None:
+                lines.append(f"{label}: 수집된 자료에서 확인하지 못했습니다. 원문을 확인하세요.")
+                missing = True
+            else:
+                lines.append(f"{label}: {item['value']}")
+                for quote in item["quotes"]:
+                    # 발췌가 실제로 들어 있는 조각의 ID를 사용한다.
+                    source_document = next(item for item in program_documents if quote in item.content)
+                    sources.append(_citation(source_document, quote, field))
+        sections.append("\n".join(lines))
+    warnings = ["질문한 일부 항목은 수집 자료에 없습니다. 기간 미상은 상시 접수를 의미하지 않습니다."] if missing else []
+    answer = "공고별로 수집 자료에서 확인한 내용입니다.\n\n" + "\n\n".join(sections) if sections else ""
+    return answer, sources, warnings
+
+
+def quote_candidates(doc, requested: list[str]) -> list[str]:
+    if requested:
+        _, sources, _ = build_targeted_answer([doc], requested)
+        return list(dict.fromkeys(source.quote for source in sources))
+    # 제목은 문서를 식별하는 정보이며 지원조건의 내용 근거가 아니다.
+    return [line.strip()[:600] for line in doc.content.splitlines() if line.strip() and not line.strip().startswith("공고명:")][:12]
+
+
+def _quote_field(quote: str, title: str) -> str | None:
+    normalized = re.sub(r"\s+", "", quote)
+    title_text = re.sub(r"\s+", "", title)
+    if (normalized and normalized in title_text) or normalized == "공고명:" + title_text or (normalized.startswith("공고명:") and "\n" not in quote):
+        return None
+    labels = {
+        "신청대상 요약:": "eligibility", "접수 시작일:": "period",
+        "접수 마감일:": "period", "신청기간(원문):": "period",
+        "지원분야:": "category", "지원지역:": "region", "소관기관:": "organization",
+    }
+    for label, field in labels.items():
+        if re.sub(r"\s+", "", label) in normalized:
+            return field
+    return "description"
+
+
 def validate_citations(draft, documents):
     by_id = {str(item.source_id): item for item in documents}
     verified = []
@@ -144,21 +256,20 @@ def validate_citations(draft, documents):
             return [], True
         doc = by_id.get(source_id)
         quote = citation.quote.strip()
-        # 다른 자료나 가짜 인용이 섞이면 답변 전체를 미검증으로 취급한다.
-        if doc is None or not quote or source_id in seen:
+        if doc is None or not quote:
             return [], True
-        # 의미가 달라지는 의역은 허용하지 않는다. 공백/줄바꿈 차이만 원문에 맞춘다.
         if quote not in doc.content:
             pattern = r"\s*".join(re.escape(char) for char in "".join(quote.split()))
             match = re.search(pattern, doc.content) if pattern else None
             if not match:
                 return [], True
             quote = match.group(0)
-        seen.add(source_id)
-        verified.append(CitationSource(
-            source_id=doc.source_id, program_id=doc.program_id, title=doc.title,
-            quote=quote, source_url=_source_url(doc.source_url), similarity=doc.similarity,
-        ))
+        identity = (source_id, re.sub(r"\s+", "", quote))
+        field = _quote_field(quote, doc.title)
+        if identity in seen or field is None:
+            return [], True
+        seen.add(identity)
+        verified.append(_citation(doc, quote, field))
     return verified, False
 
 
@@ -172,11 +283,13 @@ def chat(body: ChatRequest, user: CurrentUser):
     message = redact_chat_text(body.message)
     context = build_chat_context(profile, recent, message)
     documents, rag_status, rag_warnings = retrieve_chat_sources(context) if body.use_rag else ([], "disabled", [])
+    requested = requested_evidence_fields(message)
     context["rag_enabled"] = body.use_rag
+    context["requested_evidence_fields"] = requested
     context["retrieved_documents"] = [{
         "source_id": str(doc.source_id), "title": doc.title,
         "content": doc.content, "end_date": doc.end_date.isoformat() if doc.end_date else None,
-        "quote_candidates": [line.strip()[:300] for line in doc.content.splitlines() if line.strip()][:12],
+        "quote_candidates": quote_candidates(doc, requested),
     } for doc in documents]
     try:
         draft = consult_profile(context)
@@ -187,6 +300,11 @@ def chat(body: ChatRequest, user: CurrentUser):
     questions = [redact_chat_text(text) for text in draft.follow_up_questions]
     sources, invalid_citation = validate_citations(draft, documents) if body.use_rag else ([], False)
     answer = redact_chat_text(draft.answer)
+    if body.use_rag and requested:
+        # 대상·기간의 사실 문장은 문서 필드에서 직접 만든다. AI의 일괄 단정은 쓰지 않는다.
+        answer, sources, evidence_warnings = build_targeted_answer(documents, requested)
+        invalid_citation = False
+        rag_warnings.extend(evidence_warnings)
     # 원문 링크는 생성 모델의 문자열 대신 DB의 검증된 링크만 붙인다.
     answer = re.sub(r"https?://[^\s<>]+", "[링크는 근거 목록 참조]", answer)
     if body.use_rag and not sources:
@@ -206,7 +324,8 @@ def chat(body: ChatRequest, user: CurrentUser):
     elif sources:
         rag_status = "matched"
         for index, source in enumerate(sources, start=1):
-            answer += f"\n\n[근거 {index}] {source.title}\n발췌: {source.quote}"
+            field_label = {"eligibility": "지원대상", "period": "신청기간"}.get(source.field, "내용")
+            answer += f"\n\n[근거 {index}: {field_label}] {source.title}\n발췌: {source.quote}"
             if source.source_url:
                 answer += f"\n원문: {source.source_url}"
     # AI가 저장 완료라고 잘못 말해도 응답에 서버의 실제 처리 상태를 분명히 표시한다.
