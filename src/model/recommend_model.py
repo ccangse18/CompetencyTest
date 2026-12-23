@@ -15,6 +15,7 @@ class RecommendationRequest(BaseModel):
     min_score: int = Field(default=1, ge=1, le=100, strict=True)
     # false로 보내면 외부 AI 호출 없이 조건 기반으로 생성·저장한다.
     use_ai: bool = Field(default=True, strict=True)
+    source: Literal["bizinfo", "welfare_central"] | None = None
 
 
 class RecommendationItem(BaseModel):

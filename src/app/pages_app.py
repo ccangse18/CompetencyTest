@@ -56,3 +56,8 @@ def program_page(program_id: UUID):
 @router.get("/bookmarks", response_class=HTMLResponse)
 def bookmarks_page():
     return render_page("bookmarks.html", "관심 공고", "bookmarks")
+
+
+@router.get("/programs", response_class=HTMLResponse)
+def programs_page():
+    return render_page("programs.html", "지원사업 찾기", "programs")

@@ -3,8 +3,9 @@
   "use strict";
   const validId = id => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   function safeUrl(value) { try { const url = new URL(value); return typeof value === "string" && !/\s/.test(value) && ["https:","http:"].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch { return null; } }
+  const sourceName = source => ({bizinfo:"기업마당 · 창업·기업",welfare_central:"복지로 · 중앙부처 생활·복지"})[source] || source || "출처 미확인";
   function period(program) { return `${program.start_date || "시작일 미확인"} ~ ${program.end_date || "마감일 미확인"}`; }
-  if (typeof module !== "undefined" && module.exports) { module.exports = {validId,safeUrl,period}; return; }
+  if (typeof module !== "undefined" && module.exports) { module.exports = {validId,safeUrl,period,sourceName}; return; }
   const page = document.body.dataset.page;
   if (!["recommendations","program"].includes(page)) return;
   const api = window.SupportON, $ = id => document.getElementById(id);
@@ -19,7 +20,7 @@
         const program = await api.apiRequest(`/support/${id}`);
         $("program-title").textContent = program.title; document.title = `${program.title} | 지원ON`;
         $("program-facts").replaceChildren();
-        [["담당 기관",program.organization],["지원 분야",program.category],["지원 지역",program.region],["신청기간",period(program)],["제공처",program.source],["수집 정보 갱신일",program.updated_at?.slice(0,10)]].forEach(([label,value])=>$("program-facts").append(node("dt",label),node("dd",value || "수집 자료에서 확인되지 않았습니다.")));
+        [["담당 기관",program.organization],["지원 분야",program.category],["지원 지역",program.region],["신청기간",period(program)],["제공처",sourceName(program.source)],["수집 정보 갱신일",program.updated_at?.slice(0,10)]].forEach(([label,value])=>$("program-facts").append(node("dt",label),node("dd",value || "수집 자료에서 확인되지 않았습니다.")));
         $("program-eligibility").textContent = program.eligibility || "지원대상이 수집 자료에 없습니다. 공식 공고를 확인하세요.";
         $("program-description").textContent = program.description || "사업 내용이 수집 자료에 없습니다. 공식 공고를 확인하세요.";
         $("program-links").replaceChildren();
@@ -32,13 +33,13 @@
     $("program-retry").addEventListener("click",load); load(); return;
   }
   let user = null, epoch = 0, busy = false, profileReady = false, historyPage = 1, historyTotal = 0;
-  function controls() { $("recommend-submit").disabled=busy || !profileReady; $("recommend-submit").textContent=busy ? "처리 중…" : "맞춤 추천받기"; $("recommend-limit").disabled=busy; $("recommend-ai").disabled=busy; $("recommend-refresh").disabled=busy; $("recommend-prev").disabled=busy || historyPage<=1; $("recommend-next").disabled=busy || historyPage*10>=historyTotal; }
+  function controls() { $("recommend-submit").disabled=busy || !profileReady; $("recommend-submit").textContent=busy ? "처리 중…" : "맞춤 추천받기"; $("recommend-limit").disabled=busy; $("recommend-ai").disabled=busy; $("recommend-source").disabled=busy; $("recommend-refresh").disabled=busy; $("recommend-prev").disabled=busy || historyPage<=1; $("recommend-next").disabled=busy || historyPage*10>=historyTotal; }
   function cards(container,items) {
     container.replaceChildren();
     if (!items.length) container.append(node("p","아직 추천 내역이 없습니다."));
     items.forEach(item=>{ const card=node("article",null,"recommendation-card"); const h=node("h3");
       if (item.program && validId(item.program_id)) { const a=node("a",item.program.title); a.href=`/programs/${item.program_id}`; h.append(a); } else h.textContent="공고 정보가 없거나 삭제되었습니다.";
-      card.append(h,node("p",`관련도 ${item.match_score ?? "미확인"}${item.match_score == null ? "" : "점"}`),node("p",item.program ? `${item.program.region || "지역 미확인"} · ${period(item.program)}` : ""),node("p",item.reason || "추천 이유가 없습니다.")); if(item.program && validId(item.program_id)) window.SupportBookmarks.addButton(card,item.program_id); container.append(card);
+      card.append(h,node("p",sourceName(item.program?.source),"small-text"),node("p",`관련도 ${item.match_score ?? "미확인"}${item.match_score == null ? "" : "점"}`),node("p",item.program ? `${item.program.region || "지역 미확인"} · ${period(item.program)}` : ""),node("p",item.reason || "추천 이유가 없습니다.")); if(item.program && validId(item.program_id)) window.SupportBookmarks.addButton(card,item.program_id); container.append(card);
     });
   }
   async function history(target,ticket) {
@@ -73,7 +74,7 @@
     event.preventDefault(); if(busy || !user || !profileReady) return;
     const ticket=epoch; busy=true; controls(); message("recommend-status","추천을 생성하고 있습니다."); $("recommend-results").replaceChildren(); $("recommend-summary").textContent=""; $("recommend-warnings").replaceChildren();
     try {
-      const result=await api.apiRequest("/recommend/",{method:"POST",authenticated:true,timeoutMs:90000,body:{limit:Number($("recommend-limit").value),min_score:1,use_ai:$("recommend-ai").checked}});
+      const result=await api.apiRequest("/recommend/",{method:"POST",authenticated:true,timeoutMs:90000,body:{limit:Number($("recommend-limit").value),min_score:1,use_ai:$("recommend-ai").checked,source:$("recommend-source").value || null}});
       if(ticket!==epoch) return;
       cards($("recommend-results"),result.items); $("recommend-summary").textContent=`${result.message} 후보 ${result.candidate_count}건 · 제외 ${result.excluded_count}건 · 설명: ${result.explanation_source==="gemini" ? "Gemini 보완" : "조건 기반"}`;
       if(!result.items.length) $("recommend-results").replaceChildren(node("p","프로필 관심 분야를 보완하거나 수집된 공고를 확인해 주세요."));

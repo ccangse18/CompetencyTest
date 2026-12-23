@@ -137,3 +137,7 @@ button:disabled,textarea:disabled { cursor:not-allowed; }
 @media(max-width:800px) { .site-nav { flex-wrap:wrap; } .program-facts { grid-template-columns:1fr; gap:5px; } .program-facts dd { margin-bottom:12px; } }
 .bookmark-action { margin-top:14px; }
 .bookmark-action p { margin:6px 0 0; overflow-wrap:anywhere; }
+#program-search { display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+#program-search select,#program-search input { font:inherit; padding:10px; max-width:100%; }
+#programs-list h2 { font-size:21px; overflow-wrap:anywhere; }
+.site-nav { flex-wrap:wrap; }

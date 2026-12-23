@@ -11,6 +11,8 @@ from src.api.rag_api import RAGError, build_document_chunks, embed_texts, get_em
 from src.db import document as document_db
 from src.model.document_model import DocumentIndexRequest, DocumentIndexResponse
 
+from src.api.welfare_api import fetch_welfare_programs
+from src.model.support_model import WelfareSyncRequest, WelfareSyncResponse
 from src.api.config import get_required_env
 from src.api.gov_api import fetch_support_programs, normalize_programs
 from src.app.auth_app import CurrentUser
@@ -89,3 +91,10 @@ def index_support_documents(body: DocumentIndexRequest):
         truncated_programs=truncated, failed_programs=failed,
         message="문서 색인을 완료했습니다." if not failed else "일부 공고 색인에 실패했습니다. failed_programs를 확인하세요.",
     )
+
+
+@router.post("/welfare-programs/sync", response_model=WelfareSyncResponse, dependencies=[Depends(require_admin)])
+def sync_welfare_programs(body: WelfareSyncRequest):
+    records, received, total, skipped, duplicates, failed = fetch_welfare_programs(body.limit, body.page, body.keyword)
+    saved = upsert_support_programs(records)
+    return WelfareSyncResponse(received_count=received,saved_count=saved,skipped_count=skipped,duplicate_count=duplicates,page=body.page,total_count=total,has_more=body.page*body.limit<total and body.page<1000,detail_failed_count=failed,warnings=["상세 조회 실패 건은 기존 내용을 유지하며 저장에서 제외했습니다."] if failed else [],message="중앙부처 생활·복지서비스 수집을 완료했습니다. 저장 건수는 신규 및 갱신의 합입니다.")

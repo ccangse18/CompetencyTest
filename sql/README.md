@@ -27,3 +27,5 @@ support_documents에 embedding_model/chunk_index/source_updated_at을 추가하�
 문서 교체와 검색 RPC는 service_role만 실행할 수 있다. 기존 테이블과 RLS는 유지한다.
 적용 후 관리자 문서 색인을 실행해야 검색할 자료가 만들어진다. 코드의 README RAG 절차를 따른다.
 이번 작업에서 실제 SQL/RPC와 공개 공고 1건의 색인·검색·인용 검증까지 확인했다.
+
+생활·복지 지원 추가: 기존 support_programs.source의 text 컬럼에 welfare_central을 사용한다. 컬럼·제약·정책 변경이 없어 이 기능을 위한 추가 SQL 실행은 없다. 기존 데이터와 UUID는 유지한다.

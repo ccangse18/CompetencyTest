@@ -69,3 +69,8 @@
 - 적용 SQL: sql/migrations/002_rag_search.sql. 초기 구축용 schema.sql에도 동일 내용을 반영한다.
 
 RAG 실제 검증: 사용자 SQL 적용, RPC 읽기·공개 공고 1건 교체/검색 성공. 잘못된 차원 입력은 롤백되어 기존 문서 ID 유지. 미확인 구모델/버전 문서는 검색에서 제외한다.
+## 생활·복지 지원 출처 확장
+- 기존 support_programs.source는 제한 없는 text이고 (source, external_id)가 UNIQUE이므로 welfare_central을 그대로 저장 가능.
+- 기존 category/description/eligibility/source_url 필드에 공식 제공 내용을 매핑한다.
+- 날짜 미제공은 NULL 유지. 전국 서비스라는 조회 범위가 개인의 수급자격을 의미하지 않는다.
+- 스키마 컬럼·제약·RLS 변경 및 추가 마이그레이션 불필요. schema.sql에 출처 의미 주석만 먼저 추가한다.

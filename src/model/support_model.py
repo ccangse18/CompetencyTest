@@ -17,7 +17,7 @@ class SupportSyncRequest(BaseModel):
 class SupportProgramRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # id는 DB가 생성한다. 재수집 시 기존 id를 바꾸지 않도록 입력에서 제외한다.
-    source: Literal["bizinfo"] = "bizinfo"
+    source: Literal["bizinfo", "welfare_central"] = "bizinfo"
     external_id: str = Field(min_length=1, max_length=200)
     title: str = Field(min_length=1, max_length=2000)
     organization: str | None = None
@@ -61,3 +61,19 @@ class SupportSyncResponse(BaseModel):
     skipped_count: int
     duplicate_count: int
     message: str
+
+
+class WelfareSyncRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # 상세 요청까지 포함하면 목록 1회 + 서비스당 1회 호출한다.
+    limit: int = Field(default=10, ge=1, le=20, strict=True)
+    page: int = Field(default=1, ge=1, le=1000, strict=True)
+    keyword: str | None = Field(default=None, max_length=100)
+
+
+class WelfareSyncResponse(SupportSyncResponse):
+    page: int
+    total_count: int
+    has_more: bool
+    detail_failed_count: int
+    warnings: list[str]

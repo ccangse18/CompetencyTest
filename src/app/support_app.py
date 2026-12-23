@@ -1,6 +1,6 @@
 """저장된 공고 목록·상세 API. 조회에는 로그인이 필요하지 않다."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
@@ -19,9 +19,10 @@ def list_programs(
     keyword: Annotated[str | None, Query(max_length=100)] = None,
     category: Annotated[str | None, Query(max_length=100)] = None,
     region: Annotated[str | None, Query(max_length=100)] = None,
+    source: Literal["bizinfo", "welfare_central"] | None = None,
 ):
     # DB에 저장된 공고만 읽는다. 이 API 호출이 외부 수집을 실행하지는 않는다.
-    items, total = search_support_programs(page, page_size, keyword, category, region)
+    items, total = search_support_programs(page, page_size, keyword, category, region, source=source) if source else search_support_programs(page, page_size, keyword, category, region)
     return SupportListResponse(items=items, total=total, page=page, page_size=page_size)
 
 

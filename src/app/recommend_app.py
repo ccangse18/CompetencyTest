@@ -98,7 +98,8 @@ def rank_programs(profile: dict, programs: list[dict], today: date):
             continue
         score = 0
         matched = []
-        checks = [CHECKS]
+        welfare = program.get("source") == "welfare_central"
+        checks = ["연령·소득·재산·가구 구성·거주·체류 요건 및 세부 선정기준은 공식 서비스에서 확인해야 합니다." if welfare else CHECKS]
         if user_region and user_region != "전국" and user_region in regions:
             score += 30
             matched.append("프로필과 공고의 시·도 지역 표기가 일치합니다 (+30).")
@@ -110,7 +111,9 @@ def rank_programs(profile: dict, programs: list[dict], today: date):
         searchable = _plain(" ".join(str(program.get(k) or "") for k in ["title", "category", "description", "eligibility"]))
         # 관심 분야는 동일한 값을 중복 점수로 계산하지 않는다.
         interests = list(dict.fromkeys(_plain(item) for item in profile.get("interests") or [] if isinstance(item, str) and item.strip()))
-        hits = [item for item in interests if item in searchable]
+        # 관심을 지원 분야로만 연결하며 개인의 가구 신분/소득을 추론하지 않는다.
+        welfare_aliases = {"다문화지원":["다문화"], "주거지원":["주거"], "생계지원":["생계","생활지원"], "교육지원":["교육"], "보육지원":["보육"], "서민지원":["서민","생활지원"]}
+        hits = [item for item in interests if item in searchable or (welfare and any(term in searchable for term in welfare_aliases.get(item, [])))]
         if hits:
             points = min(40, 20 * len(hits))
             score += points
@@ -120,10 +123,10 @@ def rank_programs(profile: dict, programs: list[dict], today: date):
         occupation = _plain(profile.get("occupation") or "")
         pre_startup = status in {"미등록", "사업자미등록", "예비창업자", "없음"} or (not status and occupation == "예비창업자")
         registered = status in {"등록", "등록완료", "사업자등록", "사업자등록완료", "개인사업자", "법인사업자"}
-        if pre_startup and "예비창업" in target:
+        if not welfare and pre_startup and "예비창업" in target:
             score += 20
             matched.append("예비창업자 프로필과 공고의 지원대상 표기가 관련됩니다 (+20).")
-        elif registered and any(word in target for word in ["중소기업", "소상공인", "사업자"]):
+        elif not welfare and registered and any(word in target for word in ["중소기업", "소상공인", "사업자"]):
             score += 20
             matched.append("사업자등록 상태와 공고의 기업 대상 표기가 관련됩니다 (+20).")
         # 등록여부나 단순 키워드만으로 신청 가능/불가를 확정하지 않는다.
@@ -160,7 +163,7 @@ def generate_recommendations(body: RecommendationRequest, user: CurrentUser):
         raise HTTPException(404, "프로필을 먼저 등록하세요. POST /profile/me를 사용하세요.")
     today = today_kst()
     # 한 건 더 읽어 후보 상한에 걸렸는지 응답에서 알린다.
-    programs = list_recommendation_candidates(today, MAX_CANDIDATES + 1)
+    programs = list_recommendation_candidates(today, MAX_CANDIDATES + 1, source=body.source) if body.source else list_recommendation_candidates(today, MAX_CANDIDATES + 1)
     truncated = len(programs) > MAX_CANDIDATES
     programs = programs[:MAX_CANDIDATES]
     ranked, excluded = rank_programs(profile, programs, today)

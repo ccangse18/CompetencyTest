@@ -21,6 +21,7 @@ create table if not exists public.profiles (
 
 create table if not exists public.support_programs (
     id uuid primary key default gen_random_uuid(),
+    -- bizinfo: 창업·기업 공고, welfare_central: 중앙부처 생활·복지 서비스
     source text not null,
     external_id text not null,
     title text not null,
