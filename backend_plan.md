@@ -18,7 +18,7 @@
 - [x] 요약서 기준 기본 디렉토리와 파일 생성
 - [x] sql/schema.sql 초기 테이블·제약·RLS 작성
 - [ ] Supabase SQL Editor에서 스키마 적용 및 사용자별 접근 확인
-- [ ] src/api/config.py 환경변수 로드 및 src/api/db_api.py Supabase 연결
+- [x] src/api/config.py 환경변수 로드 및 src/api/db_api.py 클라이언트 생성 코드 구현 (실제 연결 미검증)
 - [ ] src/app/main.py FastAPI 진입점과 라우터 등록
 - [ ] Supabase Auth 가입·로그인·로그아웃 및 JWT 사용자 검증
 - [ ] 사용자 프로필 CRUD (인증된 사용자 ID 사용)
@@ -56,10 +56,12 @@
 - 실제 DB·API·LLM 연결 전에는 기능 구현 완료로 표시하지 않는다.
 
 ## 환경 설정·DB 연결 구현 계획
-- [ ] config.py: 프로젝트 루트 .env를 명시적으로 로드하고 기존 시스템 환경변수를 우선한다.
-- [ ] config.py: 필수 변수 누락·공백과 Supabase URL 형식을 확인하며 오류에 비밀값을 포함하지 않는다.
-- [ ] db_api.py: get_client()로 서버 전용 Supabase 클라이언트를 생성한다. 테이블 CRUD는 db에 둔다.
-- [ ] 초보자용 한국어 # 주석 및 사용 방법을 작성한다.
-- [ ] 실제 DB 호출 없이 설정 검증·SDK 호출·오류 처리를 테스트한다.
+- [x] config.py: 프로젝트 루트 .env를 명시적으로 로드하고 기존 시스템 환경변수를 우선한다.
+- [x] config.py: 필수 변수 누락·공백과 Supabase URL 형식을 확인하며 오류에 비밀값을 포함하지 않는다.
+- [x] db_api.py: get_client()로 서버 전용 Supabase 클라이언트를 생성한다. 테이블 CRUD는 db에 둔다.
+- [x] 초보자용 한국어 # 주석 및 사용 방법을 작성한다.
+- [x] 실제 DB 호출 없이 설정 검증·SDK 호출·오류 처리를 테스트한다.
 - 클라이언트 생성은 실제 네트워크/테이블 연결 성공을 뜻하지 않는다.
 - 사용자 로그인은 후속 auth_api.py에서 별도 클라이언트로 처리한다.
+
+검증 결과: unittest 7개 통과. 실제 환경변수 값 출력, 네트워크 요청 및 DB 변경은 수행하지 않았다.

@@ -124,7 +124,7 @@ CompetencyTest/
 - 예: `app/chat_app.py`에서 `db/chat.py`로 이전 상담 조회 → `api/llm_api.py`로 답변 생성 → `db/chat.py`로 상담 저장.
 - 실제 상담 테이블은 `chat_history`이며, 기존 참고 예제의 `aichat` 테이블이나 `model` 컬럼을 추가하지 않는다.
 - Backend·Frontend는 각 계획서를 먼저 갱신하고, DB 변경은 스키마에 먼저 반영한다.
-- 현재 파일은 기본 뼈대이며 기능·외부 연결은 미구현이다. Dockerfile 및 배포 설정은 후속 작업으로 준비한다.
+- 현재 기본 뼈대와 환경 설정·Supabase 클라이언트 생성 코드를 작성했다. 서비스 기능은 미구현이고 실제 DB 연결은 미검증이다. Dockerfile 및 배포 설정은 후속 작업으로 준비한다.
 
 ## 4. 테이블 구조
 
