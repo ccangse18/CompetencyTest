@@ -192,3 +192,7 @@ RAG 검증: 테스트 139개 통과. 사용자 002 SQL 적용, 실제 문서 교
 - 화면 기능 검증은 외부 Auth를 모의 처리한 별도 로컬 테스트 서버에서 진행한다.
 
 페이지 제공 검증: /, /login, /signup 및 /static 제공 확인. 기존 인증 API 계약 유지, DB/SQL 변경 없음. 서버 토큰 폐기/갱신은 후속 작업이다.
+
+## 상담 Frontend 페이지 연결
+- [x] pages_app.py에 GET /chat HTML 제공을 추가한다. 기존 POST /chat/, GET /chat/me, 승인 API 계약은 유지한다.
+- 신규 DB/SQL·AI 호출 로직 변경 없이 기존 기능을 화면에 연결한다.

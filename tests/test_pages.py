@@ -15,7 +15,7 @@ class PageTests(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def test_three_pages_share_layout_and_accessible_landmarks(self):
-        for path, heading in [("/", "필요한 지원을"), ("/login", "로그인"), ("/signup", "회원가입")]:
+        for path, heading in [("/", "필요한 지원을"), ("/login", "로그인"), ("/signup", "회원가입"), ("/chat", "AI 상담")]:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -39,7 +39,7 @@ class PageTests(unittest.TestCase):
         self.assertIn('인증 메일', signup)
 
     def test_static_assets_are_served_and_private_paths_not_exposed(self):
-        for path in ["/static/js/app.js", "/static/css/style.css"]:
+        for path in ["/static/js/app.js", "/static/js/chat.js", "/static/css/style.css"]:
             self.assertEqual(self.client.get(path).status_code, 200)
         for path in ["/.env", "/static/../.env", "/templates/login.html", "/reference.md", "/private-page"]:
             self.assertEqual(self.client.get(path).status_code, 404)

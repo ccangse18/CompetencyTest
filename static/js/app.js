@@ -3,6 +3,7 @@
   "use strict";
   const SESSION_KEY = "supporton.session.v1";
   let expiryTimer = null;
+  let authState = { user: null, status: "guest" };
 
   function clearSession(storage = sessionStorage) {
     try { storage.removeItem(SESSION_KEY); } catch { /* 저장소 제한 상태에서도 화면은 동작한다. */ }
@@ -31,7 +32,13 @@
     catch { throw new Error("브라우저 저장소를 사용할 수 없습니다. 현재 사이트의 저장소 설정을 확인해 주세요."); }
   }
 
-  function apiErrorMessage(data, status) {
+  function apiErrorMessage(data, status, path = "/auth/login") {
+    if (!path.startsWith("/auth/")) {
+      if (status === 401) return "로그인이 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요.";
+      if (status === 409) return "이미 반영했거나 프로필이 바뀐 변경안입니다. 최신 정보로 다시 상담해 주세요.";
+      if (status === 404) return "요청한 본인 기록을 찾지 못했습니다. 기록을 새로고침해 주세요.";
+      if (status === 422 || status === 400) return "입력한 상담 내용과 선택한 변경 항목을 확인해 주세요.";
+    }
     const code = data?.detail?.code;
     const messages = {
       weak_password: "비밀번호가 보안 조건을 충족하지 않습니다. 다른 비밀번호로 다시 시도해 주세요.",
@@ -54,19 +61,21 @@
     constructor(message, status) { super(message); this.status = status; }
   }
 
-  async function apiRequest(path, { method = "GET", body, authenticated = false } = {}) {
+  async function apiRequest(path, { method = "GET", body, authenticated = false, timeoutMs = 20000 } = {}) {
     if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
       throw new ApiError("현재 사이트의 API 경로만 사용할 수 있습니다.", 0);
     }
+    let requestToken = null;
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (authenticated) {
       const session = readSession();
       if (!session) throw new ApiError("로그인이 만료되었습니다. 다시 로그인해 주세요.", 401);
-      headers.Authorization = `Bearer ${session.access_token}`;
+      requestToken = session.access_token;
+      headers.Authorization = `Bearer ${requestToken}`;
     }
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), Math.max(1000, Math.min(timeoutMs, 120000)));
     try {
       // 상대 경로를 사용해 HTML과 같은 서버에만 요청한다.
       const response = await fetch(path, {
@@ -75,8 +84,11 @@
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        if (authenticated && response.status === 401) clearSession();
-        throw new ApiError(apiErrorMessage(data, response.status), response.status);
+        if (authenticated && response.status === 401 && readSession()?.access_token === requestToken) {
+          clearSession();
+          if (typeof document !== "undefined") endSession("로그인이 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요.");
+        }
+        throw new ApiError(apiErrorMessage(data, response.status, path), response.status);
       }
       if (!data) throw new ApiError("서버 응답을 확인하지 못했습니다. 다시 시도해 주세요.", 502);
       return data;
@@ -96,6 +108,7 @@
 
   function renderAuth(user = null, checking = false) {
     const hasSession = Boolean(readSession());
+    authState = { user, status: user ? "authenticated" : checking ? "loading" : hasSession ? "unavailable" : "guest" };
     document.querySelectorAll("[data-guest]").forEach(element => { element.hidden = Boolean(user); });
     const label = document.getElementById("account-label");
     label.hidden = !user && !checking;
@@ -103,13 +116,14 @@
     document.getElementById("logout-button").hidden = !hasSession;
     const message = document.getElementById("home-account-message");
     if (message) {
-      message.textContent = user ? `${user.email || "사용자"} 님, 로그인되어 있습니다. 나의 정보 등록과 AI 상담 화면은 준비 중입니다.` :
+      message.textContent = user ? `${user.email || "사용자"} 님, 로그인되어 있습니다. AI 상담에서 나의 정보를 정리하고 지원사업을 찾아보세요.` :
         checking ? "로그인 상태를 확인하고 있습니다." : "가입 후 이메일 인증을 마치면 로그인할 수 있습니다.";
     }
     // 이미 로그인했다면 가입 폼 대신 홈으로 이동할 수 있게 한다.
     const panel = document.querySelector(".auth-panel");
     const signedIn = document.getElementById("signed-in-notice");
     if (panel && signedIn) { panel.hidden = Boolean(user); signedIn.hidden = !user; }
+    document.dispatchEvent(new CustomEvent("supporton:auth", { detail: authState }));
   }
 
   function endSession(message = "현재 탭에서 로그아웃했습니다.") {
@@ -180,7 +194,8 @@
         if (confirm) confirm.value = "";
         if (data.session) {
           storeSession(data.session);
-          window.location.assign("/");
+          const destination = new URLSearchParams(window.location.search).get("next") === "chat" ? "/chat" : "/";
+          window.location.assign(destination);
         } else if (kind === "signup") {
           showMessage(message, "가입 요청을 처리했습니다. 받은 메일에서 이메일 인증을 마친 뒤 로그인해 주세요.", "success");
           document.getElementById("signup-success").hidden = false;
@@ -226,7 +241,7 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = { SESSION_KEY, readSession, storeSession, clearSession, apiErrorMessage, apiRequest, ApiError };
   } else {
-    window.SupportON = Object.freeze({ apiRequest, getAccessToken: () => readSession()?.access_token || null, logout: endSession });
+    window.SupportON = Object.freeze({ apiRequest, getAccessToken: () => readSession()?.access_token || null, getAuthState: () => authState, refreshAuth, logout: endSession });
     init();
   }
 })();

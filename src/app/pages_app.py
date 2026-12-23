@@ -33,3 +33,9 @@ def login_page():
 @router.get("/signup", response_class=HTMLResponse)
 def signup_page():
     return render_page("signup.html", "회원가입", "signup")
+
+
+@router.get("/chat", response_class=HTMLResponse)
+def chat_page():
+    # HTML 경로는 GET /chat, 상담 전송 API는 POST /chat/다.
+    return render_page("chat.html", "AI 상담", "chat")
