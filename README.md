@@ -13,7 +13,7 @@ AI 기반 맞춤형 정부지원사업 추천 서비스다. 현재 인증·프�
 SQL 적용 성공은 사용자가 확인했고, 실제 support_programs 조회 결과 []로 DB 읽기 연결을 확인했다.
 회원가입·이메일 인증·로그인·프로필 등록은 사용자가 실제 성공을 확인했다.
 기업마당 수집·정규화·중복 갱신과 공고 조회를 구현했으며 사용자가 실제 저장 성공을 확인했다. 초기 중복 의심 건의 확인은 사용자 요청에 따라 후속 점검으로 남긴다.
-프로필 조건 기반 추천·Gemini 설명·추천 저장/이력 조회를 구현했다. 실제 DB 읽기와 사용자 추천 실행을 확인했다. 대화형 프로필 상담·변경안 확인/승인·선택적 추천을 구현했다. 가상 문장으로 실제 Gemini 상담을 확인했으며 실제 개인 프로필 수정은 자동 실행하지 않았다. 공고 문서 RAG·화면 연결은 후속 작업이다.
+프로필 조건 기반 추천·Gemini 설명·추천 저장/이력 조회를 구현했다. 실제 DB 읽기와 사용자 추천 실행을 확인했다. 대화형 프로필 상담·변경안 확인/승인·선택적 추천을 구현했다. 가상 문장으로 실제 Gemini 상담을 확인했으며 실제 개인 프로필 수정은 자동 실행하지 않았다. 수집된 공고 요약 기반 RAG 검색을 연결했다. 첨부 PDF 원문·화면 연결은 후속 작업이다.
 기존 SETUP.md는 다른 실습 프로젝트 안내이므로 지원ON 실행 안내로 사용하지 않는다.
 
 ## 데이터베이스 준비
@@ -77,7 +77,8 @@ CompetencyTest/
 ├── sql/
 │   ├── schema.sql              # 실제 테이블·제약·RLS
 │   ├── migrations/
-│   │   └── 001_chat_profile_proposal.sql
+│   │   ├── 001_chat_profile_proposal.sql
+│   │   └── 002_rag_search.sql
 │   └── README.md
 ├── tests/
 │   ├── __init__.py
@@ -85,7 +86,8 @@ CompetencyTest/
 │   ├── test_auth_profile.py
 │   ├── test_gov_support.py
 │   ├── test_recommend.py
-│   └── test_chat.py
+│   ├── test_chat.py
+│   └── test_rag.py
 ├── AGENTS.md
 ├── backend_plan.md
 ├── frontend_plan.md
@@ -337,7 +339,7 @@ Gemini 키/모델은 공식 제공자의 현재 사용 가능 모델을 설정�
 
 ## 대화형 프로필 보완 상담
 
-현재는 상담으로 프로필을 보완하는 단계다. 공고 문서의 임베딩/RAG 검색과 신청 대행은 아직 구현하지 않았다.
+프로필 보완 상담과 수집된 공고 요약 기반 RAG 검색을 제공한다. 첨부 PDF/웹 원문 전체의 수집과 신청 대행은 아직 구현하지 않았다.
 기존 추천 API는 상담 승인 후 새 프로필로 실행할 수 있다.
 
 ### DB와 실행 준비
@@ -419,3 +421,87 @@ Gemini에는 JSON Schema를 직접 전달하고 응답과 변경 후보를 검�
 실제 SDK의 response_schema 변환 오류를 확인해 상담과 기존 추천 설명 모두 response_json_schema 방식으로 수정했다.
 검증: 자동 테스트 117개 통과, 실제 새 컬럼 읽기와 가상 문장 Gemini 상담 응답 생성 성공.
 개인 상담 저장과 변경안 승인·추천 연계의 실제 사용자 테스트는 Swagger에서 확인해야 한다.
+
+## 공고 요약 RAG 상담
+
+RAG는 수집한 공고 내용을 검색해 답변의 근거로 제공하는 기능이다.
+현재 자료는 support_programs의 제목·내용 요약·지원대상·지역·기간이다. 첨부 PDF나 원문 웹 페이지 전체를 읽은 결과가 아니다.
+
+### SQL 및 모델
+
+- 기존 DB: sql/migrations/002_rag_search.sql 전체를 실행한다. 이번 작업에서 사용자가 실행했고 실제 RPC 동작을 확인했다.
+- 새 DB: 최신 sql/schema.sql을 실행한다.
+- 기존 Gemini 키를 그대로 사용한다. 생성 모델 GEMINI_MODEL과 별개로 GEMINI_EMBEDDING_MODEL을 설정할 수 있다.
+- 임베딩 모델 기본값은 gemini-embedding-001, 차원은 768로 고정했다. 문서는 RETRIEVAL_DOCUMENT, 질문은 RETRIEVAL_QUERY 용도로 생성한다.
+- 모델을 바꾸면 기존 모델의 문서를 섞어 검색하지 않는다. 새 모델로 다시 색인해야 한다.
+- 벡터 열은 기존 형식을 유지하고 RPC에서 차원·모델·유효성을 검증한다. 현재는 소규모 정확 검색이며 근사 벡터 인덱스는 추가하지 않았다.
+
+```dotenv
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+```
+
+### 관리자 문서 색인
+
+POST /admin/support-documents/index는 로그인 토큰과 AdminKey가 모두 필요하다.
+먼저 공고 수집을 마친 뒤 아래와 같이 실행한다.
+
+```json
+{
+  "limit": 5,
+  "page": 1,
+  "program_ids": null,
+  "force": false
+}
+```
+
+- 한 번에 공고 1~10건을 처리한다. page를 2, 3 등으로 올려 다음 공고들도 색인한다.
+- program_ids에 support_programs의 UUID 목록을 넣으면 특정 공고만 선택할 수 있다. limit도 원하는 개수로 맞춘다.
+- force=false이면 같은 모델과 같은 공고 버전은 건너뛴다. force=true는 다시 임베딩한다.
+- indexed_programs/indexed_chunks는 저장한 공고/조각 수, skipped_programs는 이미 최신이거나 비어 있어 건너뛴 수다.
+- truncated_programs는 긴 내용이 최대 8조각 범위에서 잘린 공고 수다.
+- failed_programs가 있으면 해당 공고의 오류 코드를 확인한다. 전부 실패하면 502로 응답한다.
+- 문서가 없는데 먼저 상담하면 공고 근거를 제공할 수 없다.
+
+공고 내용을 재수집하면 updated_at이 갱신되므로 문서 색인도 다시 실행한다.
+원본 공고와 source_updated_at이 다른 문서는 검색하지 않는다. stale 문서가 남아 있어도 근거로 사용하지 않는다.
+문서 교체는 DB RPC 한 번에서 수행한다. 버전 충돌이나 잘못된 벡터가 있으면 트랜잭션을 롤백해 기존 문서를 유지한다.
+
+### 상담 테스트
+
+서버를 재시작하고 로그인·Authorize 후 POST /chat/에 질문한다.
+처음에는 GET /support/에서 색인한 실제 공고 제목을 확인하고 그 공고의 대상·기간을 물어보면 된다.
+
+```json
+{
+  "message": "색인한 실제 공고 제목을 넣고 지원대상과 신청기간을 알려주세요.",
+  "use_rag": true
+}
+```
+
+- use_rag는 기본 true다. false면 임베딩 검색 없이 기존 프로필 보완 상담만 한다.
+- 질문과 시·도/관심 분야 맥락을 임베딩하고 모델·공고 버전·마감 조건이 맞는 문서 최대 5개를 검색한다.
+- 코사인 유사도 기준값은 0.35다. 이는 관련성 기준이며 자격 판정이나 정확도 확률이 아니다.
+- Gemini는 검색된 문서만 참고하고 인용 ID와 발췌문을 반환한다.
+- 서버가 실제 문서의 ID와 발췌를 검증하고 DB의 원문 링크를 붙인다. 생성 모델이 쓴 URL은 그대로 제공하지 않는다.
+- 공백/줄바꿈 차이는 원문 발췌로 복원할 수 있으나 의미를 바꾼 인용은 거부한다.
+- sources에는 검증된 source_id, program_id, title, quote, source_url, similarity가 나온다.
+- 근거와 링크는 chat_history.sources에도 저장되어 GET /chat/me에서 다시 확인할 수 있다.
+
+rag_status는 matched(검증된 인용 있음), no_match(문서 없음/유사 결과 없음), unavailable(검색 실패), unverified(답변 인용 검증 실패), disabled(검색 끔) 중 하나다.
+근거가 없거나 인용이 잘못되면 구체 공고 설명과 미검증 후속 질문을 그대로 내보내지 않고 프로필 보완 안내로 바꾼다.
+검색 문서가 없다고 신청 가능한 사업이 없다는 뜻은 아니다. 수집·색인 범위와 검색 기준의 한계가 있다.
+인용의 존재 확인이 답변의 모든 해석을 보장하지는 않는다. 최종 자격·기한은 공식 공고로 확인한다.
+
+기존 프로필 변경안 승인 흐름은 동일하다. 공고에 적힌 대상 조건을 사용자 사실로 자동 저장하지 않는다.
+AI 추출 변경안은 현재 사용자 메시지 근거와 기존 필드 검증을 통과해야 하고, 별도 확인 요청이 있어야 반영된다.
+
+### 검증 결과
+
+- 자동 테스트 139개 통과.
+- 실제 DB 검색 RPC와 새 sources 컬럼 확인.
+- 공개 공고 1건을 실제 Gemini 임베딩으로 저장하고 질문으로 검색 성공.
+- 실제 Gemini 답변의 원문 인용 1건 검증 성공. 개인 상담·프로필은 자동 검증에서 저장/수정하지 않았다.
+- 잘못된 차원으로 문서 교체가 실패할 때 기존 문서 ID 보존 확인.
+- 변경 없는 공고 재색인 시 건너뛰기 확인.
+
+기준: [Gemini 임베딩 작업 유형](https://docs.cloud.google.com/gemini/platform/models/embeddings/task-types), [Supabase 벡터 검색](https://supabase.com/docs/guides/ai/vector-columns).

@@ -1,6 +1,9 @@
 """프로필 참고 상담 → 변경안 확인 → 명시적 승인 → 선택적 추천 흐름."""
 
+import json
+import re
 from typing import Annotated
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -9,6 +12,9 @@ from postgrest.exceptions import APIError
 from pydantic import ValidationError
 
 from src.api.llm_api import LLMError, consult_profile, redact_chat_text
+from src.api.rag_api import RAGError, embed_texts, get_embedding_model
+from src.db import document as document_db
+from src.model.document_model import CitationSource
 from src.app.auth_app import CurrentUser
 from src.app.recommend_app import _region, generate_recommendations, today_kst
 from src.db import chat as chat_db
@@ -27,8 +33,9 @@ router = APIRouter(prefix="/chat", tags=["프로필 보완 AI 상담"], response
     502: {"description": "AI 또는 DB 요청 실패"},
     503: {"description": "Gemini 설정 또는 DB 마이그레이션 필요"},
 })
-NOTICE = "현재는 프로필 보완 상담입니다. 공고 원문 검색은 하지 않으며 최종 신청자격은 공식 공고에서 확인해야 합니다."
-MIGRATION_NOTICE = "상담 DB 컬럼을 먼저 준비하세요. sql/migrations/001_chat_profile_proposal.sql 전체를 Supabase SQL Editor에서 실행하세요."
+NOTICE = "AI 상담은 참고 정보입니다. 최종 신청자격과 접수 여부는 공식 공고에서 확인하세요."
+RAG_NOTICE = "검색 근거는 수집한 공고 요약입니다. 첨부 PDF나 웹 원문 전체를 읽은 결과는 아닙니다."
+MIGRATION_NOTICE = "상담 DB 컬럼을 먼저 준비하세요. sql/migrations/001_chat_profile_proposal.sql 및 002_rag_search.sql을 Supabase SQL Editor에서 실행하세요."
 
 
 def _db_error(error: APIError):
@@ -94,6 +101,67 @@ def build_profile_proposal(profile, draft, message: str):
     return proposal, ignored
 
 
+def retrieve_chat_sources(context: dict):
+    try:
+        model = get_embedding_model()
+        if not document_db.has_indexed_documents(model):
+            return [], "no_match", ["색인된 공고 문서가 없습니다. 관리자 문서 색인을 먼저 실행하세요."]
+        # 식별 정보 없는 현재 질문과 시도/관심 분야만 검색에 사용한다.
+        hints = {key: context["profile"].get(key) for key in ["region", "interests"]}
+        query = context["current_message"][:2000] + "\n검색 맥락: " + json.dumps(hints, ensure_ascii=False)[:1500]
+        vector = embed_texts([query], "RETRIEVAL_QUERY")[0]
+        sources = document_db.search_documents(vector, model)
+        return sources, "matched" if sources else "no_match", []
+    except RAGError as error:
+        return [], "unavailable", [f"근거 검색을 사용할 수 없어 프로필 보완만 진행합니다 ({error.code})."]
+    except APIError as error:
+        code = "rag_schema_not_ready" if error.code in {"PGRST202", "PGRST204", "42703", "42883"} else "rag_search_failed"
+        return [], "unavailable", [f"근거 검색을 사용할 수 없습니다 ({code}). SQL 적용과 색인 상태를 확인하세요."]
+    except (ValidationError, ValueError, RuntimeError, httpx.HTTPError):
+        return [], "unavailable", ["근거 검색에 실패하여 프로필 보완만 진행합니다 (rag_search_failed)."]
+
+
+def _source_url(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        parts = urlsplit(value)
+        if parts.scheme in {"https", "http"} and parts.hostname and not parts.username and not parts.password and not any(char.isspace() for char in value):
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def validate_citations(draft, documents):
+    by_id = {str(item.source_id): item for item in documents}
+    verified = []
+    seen = set()
+    for citation in draft.citations:
+        try:
+            source_id = str(UUID(citation.source_id.strip()))
+        except ValueError:
+            return [], True
+        doc = by_id.get(source_id)
+        quote = citation.quote.strip()
+        # 다른 자료나 가짜 인용이 섞이면 답변 전체를 미검증으로 취급한다.
+        if doc is None or not quote or source_id in seen:
+            return [], True
+        # 의미가 달라지는 의역은 허용하지 않는다. 공백/줄바꿈 차이만 원문에 맞춘다.
+        if quote not in doc.content:
+            pattern = r"\s*".join(re.escape(char) for char in "".join(quote.split()))
+            match = re.search(pattern, doc.content) if pattern else None
+            if not match:
+                return [], True
+            quote = match.group(0)
+        seen.add(source_id)
+        verified.append(CitationSource(
+            source_id=doc.source_id, program_id=doc.program_id, title=doc.title,
+            quote=quote, source_url=_source_url(doc.source_url), similarity=doc.similarity,
+        ))
+    return verified, False
+
+
 @router.post("/", response_model=ChatResponse, status_code=201)
 def chat(body: ChatRequest, user: CurrentUser):
     profile = profile_db.get_profile(user.id)
@@ -102,29 +170,64 @@ def chat(body: ChatRequest, user: CurrentUser):
     except APIError as error:
         _db_error(error)
     message = redact_chat_text(body.message)
+    context = build_chat_context(profile, recent, message)
+    documents, rag_status, rag_warnings = retrieve_chat_sources(context) if body.use_rag else ([], "disabled", [])
+    context["rag_enabled"] = body.use_rag
+    context["retrieved_documents"] = [{
+        "source_id": str(doc.source_id), "title": doc.title,
+        "content": doc.content, "end_date": doc.end_date.isoformat() if doc.end_date else None,
+        "quote_candidates": [line.strip()[:300] for line in doc.content.splitlines() if line.strip()][:12],
+    } for doc in documents]
     try:
-        draft = consult_profile(build_chat_context(profile, recent, message))
+        draft = consult_profile(context)
     except LLMError as error:
         status = 503 if error.code == "gemini_not_configured" else 502
         raise HTTPException(status, {"code": error.code, "message": "AI 상담 응답을 생성하지 못했습니다. Gemini 설정과 서비스 상태를 확인하세요. 프로필은 변경하지 않았습니다."}) from None
     proposal, ignored = build_profile_proposal(profile, draft, message)
     questions = [redact_chat_text(text) for text in draft.follow_up_questions]
+    sources, invalid_citation = validate_citations(draft, documents) if body.use_rag else ([], False)
     answer = redact_chat_text(draft.answer)
+    # 원문 링크는 생성 모델의 문자열 대신 DB의 검증된 링크만 붙인다.
+    answer = re.sub(r"https?://[^\s<>]+", "[링크는 근거 목록 참조]", answer)
+    if body.use_rag and not sources:
+        if documents or invalid_citation:
+            rag_status = "unverified"
+            rag_warnings.append("답변의 인용 근거를 검증하지 못해 구체 공고 설명은 제공하지 않습니다.")
+        answer = "현재 질문에 대해 검증된 공고 근거를 확보하지 못했습니다. 구체적인 사업명·금액·기한을 확정하지 않고 프로필 보완을 도와드리겠습니다."
+        # 미검증 답변뿐 아니라 후속 질문에 섞인 공고 주장도 그대로 노출하지 않는다.
+        if proposal:
+            questions = ["제안한 프로필 변경 내용이 맞나요? 맞으면 별도 승인 API로 확인해 주세요."]
+        elif not (profile or {}).get("region"):
+            questions = ["거주 또는 사업 지역을 시·도 단위로 알려주시겠어요?"]
+        elif not (profile or {}).get("interests"):
+            questions = ["어떤 지원 분야에 관심이 있나요?"]
+        else:
+            questions = ["프로필에 추가하거나 바꾸고 싶은 사업자 상태·업종·관심 분야가 있나요?"]
+    elif sources:
+        rag_status = "matched"
+        for index, source in enumerate(sources, start=1):
+            answer += f"\n\n[근거 {index}] {source.title}\n발췌: {source.quote}"
+            if source.source_url:
+                answer += f"\n원문: {source.source_url}"
     # AI가 저장 완료라고 잘못 말해도 응답에 서버의 실제 처리 상태를 분명히 표시한다.
     answer += "\n\n프로필은 아직 변경되지 않았습니다. 변경안이 있으면 내용을 확인한 뒤 별도로 승인하세요.\n" + NOTICE
+    if body.use_rag:
+        answer += "\n" + RAG_NOTICE
     stored_answer = "\n".join([answer, *questions])
     try:
-        saved = chat_db.create_chat(user.id, message, stored_answer, proposal.model_dump(mode="json") if proposal else None)
+        saved = chat_db.create_chat(user.id, message, stored_answer, proposal.model_dump(mode="json") if proposal else None, [source.model_dump(mode="json") for source in sources])
     except APIError as error:
         _db_error(error)
-    warnings = [NOTICE]
+    warnings = [NOTICE, *rag_warnings]
+    if body.use_rag:
+        warnings.append(RAG_NOTICE)
     if message != body.message:
         warnings.append("일부 개인정보 형태를 가린 내용으로 상담·저장했습니다.")
     if ignored:
         warnings.append(f"근거 또는 형식을 확인하지 못한 변경 후보 {ignored}개는 제외했습니다.")
     return ChatResponse(
         chat_id=saved["id"], answer=answer, follow_up_questions=questions,
-        profile_proposal=proposal, warnings=warnings,
+        profile_proposal=proposal, warnings=warnings, sources=sources, rag_status=rag_status,
         next_action=f"POST /chat/{saved['id']}/profile/confirm" if proposal else "정보를 더 대화하거나 POST /recommend/로 현재 프로필의 추천을 확인하세요.",
     )
 

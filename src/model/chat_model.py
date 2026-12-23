@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, field_validator
 
 from src.model.profile_model import ProfileResponse
+from src.model.document_model import AIQuote, CitationSource
 from src.model.recommend_model import RecommendationResponse
 
 
@@ -18,6 +19,8 @@ ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: ShortText
+    # false이면 공고 검색 없이 기존 프로필 보완 상담만 한다.
+    use_rag: bool = Field(default=True, strict=True)
 
 
 class AIProfileUpdate(BaseModel):
@@ -33,6 +36,7 @@ class ChatAIDraft(BaseModel):
     answer: ShortText
     follow_up_questions: list[ShortText] = Field(max_length=3)
     profile_updates: list[AIProfileUpdate] = Field(max_length=8)
+    citations: list[AIQuote] = Field(default_factory=list, max_length=5)
 
 
 class ProfileChange(BaseModel):
@@ -59,6 +63,8 @@ class ChatResponse(BaseModel):
     profile_proposal: ProfileProposal | None
     warnings: list[str]
     next_action: str
+    sources: list[CitationSource] = Field(default_factory=list)
+    rag_status: Literal["disabled", "matched", "no_match", "unavailable", "unverified"] = "disabled"
 
 
 class ChatHistoryItem(BaseModel):
@@ -67,6 +73,7 @@ class ChatHistoryItem(BaseModel):
     answer: str
     created_at: datetime
     profile_proposal: ProfileProposal | None = None
+    sources: list[CitationSource] = Field(default_factory=list)
 
 
 class ChatHistoryResponse(BaseModel):

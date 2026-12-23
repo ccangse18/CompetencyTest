@@ -203,6 +203,9 @@ class ChatRouteTests(unittest.TestCase):
             mocks.append(p.start())
             self.addCleanup(p.stop)
         self.auth, self.profile, self.recent, self.ai, self.save, self.get, self.update, self.create_profile, self.mark = mocks
+        rag = patch("src.app.chat_app.retrieve_chat_sources", return_value=([], "no_match", []))
+        rag.start()
+        self.addCleanup(rag.stop)
 
     def confirm(self, body=None):
         return self.client.post(f"/chat/{CHAT_ID}/profile/confirm", headers=self.headers, json=body or {"confirm": True})

@@ -5,8 +5,8 @@ from uuid import UUID
 from src.api.db_api import get_client
 
 
-def create_chat(user_id: UUID, question: str, answer: str, proposal: dict | None) -> dict:
-    record = {"user_id": str(user_id), "question": question, "answer": answer, "profile_proposal": proposal}
+def create_chat(user_id: UUID, question: str, answer: str, proposal: dict | None, sources: list[dict] | None = None) -> dict:
+    record = {"user_id": str(user_id), "question": question, "answer": answer, "profile_proposal": proposal, "sources": sources or []}
     rows = get_client().table("chat_history").insert(record).execute().data
     if not rows:
         raise RuntimeError("상담 저장 결과를 확인할 수 없습니다.")
@@ -39,7 +39,7 @@ def list_chats(user_id: UUID, page: int = 1, page_size: int = 20):
     start = (page - 1) * page_size
     result = (
         get_client().table("chat_history")
-        .select("id,question,answer,created_at,profile_proposal", count="exact")
+        .select("id,question,answer,created_at,profile_proposal,sources", count="exact")
         .eq("user_id", str(user_id)).order("created_at", desc=True).order("id")
         .range(start, start + page_size - 1).execute()
     )
