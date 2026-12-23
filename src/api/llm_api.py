@@ -88,6 +88,12 @@ def redact_chat_text(text: str) -> str:
     return text
 
 
+
+def redact_financial_text(text: str) -> str:
+    # 금융 관련 진술이 있는 문장은 통째로 가려 숫자·범위를 외부 AI에 보내지 않는다.
+    parts = re.split(r"(?<=[.!?。\n])", text)
+    return " ".join("[소득·재산 정보는 별도 문답에서 관리]" if re.search(r"소득|연봉|월급|재산|자산|예금|보증금|부채|대출|저축|월수입|월수익", part) else part for part in parts)
+
 def consult_profile(context: dict) -> ChatAIDraft:
     try:
         key = get_required_env("GEMINI_API_KEY")
@@ -98,8 +104,9 @@ def consult_profile(context: dict) -> ChatAIDraft:
         "당신은 지원ON의 프로필 보완 상담 도우미입니다. 한국어로 짧고 이해하기 쉽게 응답하세요. "
         "창업·기업뿐 아니라 생활·복지·주거·교육·가족·다문화 지원도 다룹니다. 창업 의사를 기본 전제로 삼지 마세요. "
         "사용자의 현재 프로필과 최근 대화를 참고해 부족한 지역·관심 지원 분야 등을 "
-        "한 번에 1~2개 질문하세요. 주민등록번호·계좌번호·전화번호·비밀번호·이메일·상세주소를 요구하지 마세요. "
+        "한 번에 한 가지 질문만 하며 next_profile_question이 있으면 그 질문을 우선 사용하세요. 주민등록번호·계좌번호·전화번호·비밀번호·이메일·상세주소를 요구하지 마세요. "
         "retrieved_documents가 있으면 그 공고 요약만 근거로 답변하세요. 문서에 없는 공고명·금액·기한을 만들거나 지원자격/선정을 보장하지 마세요. "
+        "정확한 소득·재산은 묻지 말고 화면의 선택 범위 문답을 안내하세요. household_income_band와 asset_band는 자유대화에서 추정·제안하지 마세요. "
         "프로필 변경 후보는 current_message에 사용자가 명확히 진술한 본인 사실이나 관심 분야만 추출하세요. "
         "가정·타인 사례·의문문·고민 중인 사업을 현재 운영 상태로 바꾸지 마세요. "
         "birth_year는 사용자가 직접 말한 출생연도만 사용하고 나이에서 역산하지 마세요. "

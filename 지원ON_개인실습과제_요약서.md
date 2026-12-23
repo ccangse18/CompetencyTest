@@ -1,251 +1,135 @@
-# 3차 취업 준비 역량 테스트 — 개인 실습 과제
+# 지원ON (SupportON)
 
-- 제출자: [이름 입력]
-- 제출일: [제출일 입력]
-- 프로젝트명: 지원ON (SupportON)
+> **생활·복지부터 창업·기업 지원까지, 내 상황에 맞는 지원사업을 찾도록 돕는 서비스**
+
+| 한눈에 보기 | 내용 |
+|---|---|
+| 프로젝트 | AI 기반 맞춤형 정부지원사업 탐색·추천 서비스 |
+| 데이터 출처 | 기업마당 지원사업정보, 복지로 중앙부처 복지서비스 |
+| 기술 구성 | FastAPI · Supabase · PostgreSQL/pgvector · Google Gemini |
+| 현재 구현 | 회원·프로필 API, 공고 수집·검색, 추천, RAG 상담, 일부 웹 화면 |
+| 공개 저장소 | [github.com/ccangse18/CompetencyTest](https://github.com/ccangse18/CompetencyTest) |
+
+이 문서는 저장소의 코드와 SQL을 확인해 **현재 구현된 내용과 후속 작업을 구분**해 정리한 자료다. 기술 계층과 구조 원칙은 [reference.md](./reference.md)를 참고했다.
 
 ## 1. 주제
 
-### AI 기반 맞춤형 정부지원사업 추천 서비스
+### 해결하려는 문제
 
-정부 및 공공기관의 지원사업 공고를 Open API로 수집하여 검색할 수 있도록 하고, 회원가입 후 사용자가 등록한 연령, 거주 지역, 직업, 사업자등록 여부, 업종 및 관심 분야를 바탕으로 적합한 지원사업을 추천하는 웹 서비스를 개발한다.
+정부·공공기관의 지원사업 정보는 여러 기관에 나뉘어 있어, 개인이 지원 분야와 신청 조건을 일일이 찾아 비교하기 어렵다. 지원ON은 공공 API에서 수집한 생활·복지 및 창업·기업 지원 정보를 한곳에서 검색하고, 사용자가 등록한 정보와 관심 분야를 바탕으로 관련 공고를 찾도록 돕는다.
 
-사용자가 여러 기관의 홈페이지를 직접 방문하지 않고도 지원사업의 신청 조건, 지원 내용, 신청 기간 및 공식 공고를 확인할 수 있도록 한다. Python을 이용하여 명확한 신청 조건을 우선 필터링하고, Gemini API 및 RAG를 활용하여 추천 이유와 신청 시 확인해야 할 사항을 안내한다.
+### 주요 이용 흐름
 
-**주요 기능**
+1. 이메일로 가입하고 로그인한다.
+2. 프로필을 등록하거나 AI 상담에서 내 상황과 관심 분야를 정리한다.
+3. 저장된 공고를 검색하거나 조건 기반 맞춤 추천을 받는다.
+4. AI 상담에서 공고 요약을 검색하고, 답변의 발췌문과 원문 링크를 확인한다.
+5. 상담에서 제안한 프로필 변경은 사용자가 내용을 확인하고 승인한 경우에만 저장한다.
 
-- 회원가입 및 로그인
-- 사용자 프로필 등록, 조회, 수정, 삭제(CRUD)
-- 기업마당 Open API를 통한 정부지원사업 공고 수집 및 저장
-- 지원사업 목록, 상세 조회 및 검색·필터링
-- 개인 프로필 기반 AI 맞춤형 지원사업 추천
-- RAG 기반 지원사업 질의응답 및 상담 내역 저장
-- 관심 지원사업 즐겨찾기
-- 관리자 공고 데이터 관리
-
-초기 MVP의 주요 대상은 소상공인과 예비창업자로 정하며, 이후 청년 및 취업준비생 등으로 지원 분야를 확대한다. AI 추천은 참고 정보이며 최종 신청 자격은 기관의 공식 공고를 확인하도록 안내한다.
+> **안내:** 추천 점수와 AI 답변은 정보 탐색을 돕기 위한 참고 자료다. 자격·선정 여부를 판정하지 않으며, 최종 신청 조건과 접수 기간은 반드시 해당 기관의 공식 공고에서 확인해야 한다.
 
 ## 2. 사용 기술
 
-| 구분 | 사용 기술 | 활용 목적 |
+| 영역 | 적용 기술 | 프로젝트 내 역할 |
 |---|---|---|
-| 개발 언어 | Python | 데이터 처리 및 비즈니스 로직 |
-| 백엔드 | FastAPI, Uvicorn | REST API 구현 및 실행 |
-| 데이터 검증 | Pydantic v2 | 요청 및 응답 데이터 검증 |
-| 데이터베이스 | Supabase, PostgreSQL | 사용자 및 지원사업 정보 관리 |
-| 사용자 인증 | Supabase Auth, JWT | 회원가입, 로그인, 인증 |
-| AI | Google Gemini API | 추천 이유 분석 및 상담 응답 생성 |
-| RAG | Embedding, pgvector | 지원사업 문서 검색 및 근거 기반 답변 |
-| 외부 API | 기업마당 Open API, HTTPX | 공고 데이터 수집 |
-| 프론트엔드 | HTML, CSS, JavaScript | 사용자 웹 화면 구현 |
-| 환경 설정 | python-dotenv | API 키 및 환경변수 관리 |
-| 버전 관리 | Git, GitHub | 소스 코드 관리 |
-| 배포 | Docker, Render | 컨테이너 및 웹 서비스 배포 |
-| 테스트 | Swagger UI, pytest | API 및 주요 기능 테스트 |
+| 언어·API 서버 | Python, FastAPI, Uvicorn | REST API, 요청 처리, 웹 화면 제공 |
+| 데이터 검증 | Pydantic v2 | 요청·응답 모델과 입력값 검증 |
+| 데이터베이스 | Supabase, PostgreSQL, PostgREST | 사용자 프로필·공고·추천·상담 데이터 저장 |
+| 벡터 검색 | pgvector | Gemini 임베딩을 이용한 공고 요약 검색 |
+| 인증 | Supabase Auth, JWT Bearer | 회원가입·로그인·요청 사용자 확인 |
+| 생성형 AI | Google Gemini API | 추천 설명, 상담 답변, 텍스트 임베딩 |
+| 외부 데이터 | 기업마당 API, 복지로 중앙부처복지서비스 API, HTTPX | 지원사업 목록·상세 조회와 데이터 정규화 |
+| 웹 화면 | HTML, CSS, Vanilla JavaScript | FastAPI가 제공하는 반응형 화면과 API 연결 |
+| 설정 관리 | python-dotenv, 환경변수 | Supabase·Gemini·외부 API 설정 |
+| 검증 | Python `unittest`, Node.js `node:test` | API·모델·프론트엔드 동작 테스트 |
+
+**구현 범위에 포함되지 않는 항목:** 현재 저장소에는 Docker·Render 배포 설정이 확인되지 않았다. 화면은 별도 React/Vue 앱이나 Node 빌드가 아니라 FastAPI에서 제공하는 HTML·CSS·JavaScript로 구성된다.
 
 ## 3. 디렉토리 구조
 
 ```text
 CompetencyTest/
 ├── src/
-│   ├── __init__.py
-│   ├── api/                    # DB·Auth·외부 API 연결 및 호출
-│   │   ├── __init__.py
-│   │   ├── config.py           # 환경변수 설정
-│   │   ├── db_api.py           # Supabase DB 연결
-│   │   ├── auth_api.py         # Supabase Auth 호출
-│   │   ├── llm_api.py          # Gemini 호출
-│   │   ├── gov_api.py          # 기업마당 Open API 호출
-│   │   └── rag_api.py          # 임베딩 모델 호출
-│   ├── app/                    # HTTP 요청·인증·기능 조합
-│   │   ├── __init__.py
-│   │   ├── main.py             # FastAPI 통합 진입점
-│   │   ├── pages_app.py        # 공통 HTML 페이지 제공
-│   │   ├── auth_app.py
-│   │   ├── profile_app.py
-│   │   ├── support_app.py
-│   │   ├── recommend_app.py
-│   │   ├── bookmark_app.py
-│   │   ├── chat_app.py
-│   │   └── admin_app.py
-│   ├── db/                     # 테이블별 CRUD 및 DB 검색
-│   │   ├── __init__.py
-│   │   ├── profile.py
-│   │   ├── support.py
-│   │   ├── recommend.py
-│   │   ├── bookmark.py
-│   │   ├── chat.py
-│   │   └── document.py
-│   └── model/                  # Pydantic 요청·응답 검증
-│       ├── __init__.py
-│       ├── account_model.py
-│       ├── profile_model.py
-│       ├── support_model.py
-│       ├── recommend_model.py
-│       ├── bookmark_model.py
-│       ├── chat_model.py
-│       └── document_model.py
-├── templates/                  # HTML 화면
-│   ├── layout.html            # 공통 머리말·본문·정적 파일
-│   ├── index.html
-│   ├── signup.html
-│   ├── login.html
-│   ├── profile.html
-│   ├── support.html
-│   ├── recommend.html
-│   ├── bookmarks.html
-│   ├── chat.html
-│   └── admin.html
+│   ├── api/          # 설정, Supabase, 인증, 외부 공고 API, Gemini·임베딩 호출
+│   ├── app/          # FastAPI 라우트 및 기능 조합
+│   ├── db/           # 프로필·공고·추천·상담·북마크·문서 DB 처리
+│   └── model/        # 인증·프로필·공고·추천·상담 요청/응답 모델
+├── templates/        # 공통 레이아웃, 홈, 인증, 상담, 추천, 공고, 관리자 화면
 ├── static/
-│   ├── css/style.css
-│   └── js/app.js
+│   ├── css/          # 공통 스타일
+│   └── js/           # 인증·상담·추천·공고·북마크·관리자 화면 동작
 ├── sql/
-│   ├── schema.sql              # 실제 테이블·제약·RLS
-│   ├── migrations/
-│   │   ├── 001_chat_profile_proposal.sql
-│   │   └── 002_rag_search.sql
-│   └── README.md
-├── tests/
-│   ├── __init__.py
-│   ├── test_db_config.py
-│   ├── test_auth_profile.py
-│   ├── test_gov_support.py
-│   ├── test_recommend.py
-│   ├── test_chat.py
-│   ├── test_rag.py
-│   ├── test_pages.py
-│   ├── frontend.test.cjs
-│   └── frontend_preview.py
-├── AGENTS.md
+│   ├── schema.sql    # Supabase 초기 스키마와 RLS 정책
+│   └── migrations/   # 기존 DB용 단계별 변경 SQL
+├── tests/            # Python API/DB 모의 테스트와 JavaScript UI 테스트
+├── README.md         # 실행 방법, API 사용 및 현재 기능 안내
 ├── backend_plan.md
 ├── frontend_plan.md
 ├── database_plan.md
 ├── reference.md
-├── 지원ON_개인실습과제_요약서.md
-├── .env.example
-├── .gitignore
-├── requirements.txt
-├── SETUP.md                    # 기존 실습 안내 (지원ON 실행 안내 아님)
-└── README.md
+└── 지원ON_개인실습과제_요약서.md
 ```
 
-### 계층별 작업 기준
+### 요청 처리 구조
 
-- `api`: DB 및 외부 서비스 연결·호출을 담당한다.
-- `db`: `api/db_api.py`에서 연결을 받아 테이블별 조회·저장·수정·삭제를 담당한다.
-- `app`: Pydantic 검증과 인증을 적용하고 `db`와 `api`를 조합해 기능을 처리한다.
-- `model`: Pydantic 요청·응답 형식과 값 검증을 담당한다. DB 테이블 생성은 `sql/schema.sql`에서 관리한다.
-- 예: `app/chat_app.py`에서 `db/chat.py`로 이전 상담 조회 → `api/llm_api.py`로 답변 생성 → `db/chat.py`로 상담 저장.
-- 실제 상담 테이블은 `chat_history`이며, 기존 참고 예제의 `aichat` 테이블이나 `model` 컬럼을 추가하지 않는다.
-- RAG의 지원대상·신청기간 답변은 해당 문서 필드와 직접 연결된 발췌를 공고별로 제공하고, 정보가 없으면 원문 확인이 필요하다고 표시한다. 제목만으로 자격/기간을 입증하지 않는다.
-- Backend·Frontend는 각 계획서를 먼저 갱신하고, DB 변경은 스키마에 먼저 반영한다.
-- 홈·회원가입·로그인 공통 화면을 구현하고 기존 인증 API에 연결했다. 현재 탭 로그인 유지·만료/오류 안내를 제공한다. 이후 AI 상담과 프로필 변경안 승인 화면을 우선 연결한다.
-- 현재 인증·프로필·공고 수집/조회·맞춤 추천과 대화형 프로필 보완 상담을 구현했다. 상담에서 제안한 변경은 사용자 확인 후에만 반영하며 이후 추천을 실행할 수 있다. DB 컬럼 적용과 가상 Gemini 상담을 검증했다. 개인 상담 저장/승인 흐름은 실제 사용자 테스트 대상이다. 수집된 공고 요약 RAG 색인·검색·인용을 구현하고 실제 검증했다. 첨부 PDF 원문·화면 연결·배포는 후속 작업이다.
+```text
+브라우저
+  → src/app (라우트·인증·기능 흐름)
+  → src/model (요청 검증)
+  → src/db (Supabase 데이터 처리) / src/api (외부 API·Gemini 호출)
+  → Supabase 또는 공공 API·Gemini
+```
+
+`src/app/main.py`가 API 라우터와 HTML·정적 파일을 등록하는 진입점이며, 로컬 실행 명령은 `uvicorn src.app.main:app`이다. 각 계층의 상세 역할과 API 사용 순서는 [README.md](./README.md)에 정리되어 있다.
 
 ## 4. 테이블 구조
 
-회원 인증은 Supabase Auth의 기본 테이블(auth.users)을 사용하며, 서비스용 테이블은 다음 6개로 구성한다. PK는 기본키, FK는 외래키를 의미한다.
+인증 계정은 Supabase Auth의 `auth.users`가 관리한다. 서비스 데이터는 [sql/schema.sql](./sql/schema.sql)에 정의한 **6개 테이블**을 사용한다.
 
-### 4.1 profiles — 사용자 프로필
-
-| 컬럼명 | 자료형 | 설명 |
+| 테이블 | 주요 컬럼 | 용도 |
 |---|---|---|
-| user_id | UUID (PK, FK) | auth.users.id 참조 |
-| birth_year | INTEGER | 출생연도 |
-| region | TEXT | 거주 또는 사업 지역 |
-| occupation | TEXT | 직업 |
-| business_status | TEXT | 사업자등록 상태 |
-| business_type | TEXT | 사업 업종 |
-| business_start_date | DATE | 사업 시작일 (해당 시) |
-| interests | TEXT[] | 관심 분야 |
-| created_at | TIMESTAMPTZ | 생성일 |
-| updated_at | TIMESTAMPTZ | 수정일 |
+| `profiles` | `user_id` (PK/FK), `birth_year`, `region`, `occupation`, `business_status`, `business_type`, `business_start_date`, `interests`, 가구·주거·소득/자산 구간, `created_at`, `updated_at` | 사용자별 추천에 필요한 선택 프로필 |
+| `support_programs` | `id` (PK), `source`, `external_id`, `title`, `organization`, `category`, `region`, `description`, `eligibility`, `start_date`, `end_date`, `source_url`, `apply_url`, `updated_at` | 기업·복지 지원사업 원본 요약 및 링크 |
+| `recommendations` | `id` (PK), `user_id` (FK), `program_id` (FK), `match_score`, `reason`, `created_at` | 사용자별 추천 결과와 생성 당시 설명 |
+| `bookmarks` | `id` (PK), `user_id` (FK), `program_id` (FK), `created_at` | 사용자가 저장한 관심 공고 |
+| `chat_history` | `id` (PK), `user_id` (FK), `question`, `answer`, `profile_proposal` (JSONB), `sources` (JSONB), `created_at` | 상담 기록, 승인 대기 프로필 변경안, 답변 근거 |
+| `support_documents` | `id` (PK), `program_id` (FK), `content`, `embedding` (vector), `embedding_model`, `chunk_index`, `source_updated_at`, `created_at` | 공고 요약 조각과 RAG 검색용 임베딩 |
 
-### 4.2 support_programs — 정부지원사업 공고
+### 제약과 데이터 보호
 
-| 컬럼명 | 자료형 | 설명 |
-|---|---|---|
-| id | UUID (PK) | 지원사업 고유 ID |
-| source | TEXT | 데이터 제공 기관 또는 서비스 |
-| external_id | TEXT | 외부 API 공고 ID |
-| title | TEXT | 지원사업 제목 |
-| organization | TEXT | 담당 기관 |
-| category | TEXT | 지원 분야 |
-| region | TEXT | 지원 지역 |
-| description | TEXT | 지원사업 내용 |
-| eligibility | TEXT | 신청 자격 |
-| start_date | DATE | 신청 시작일 |
-| end_date | DATE | 신청 마감일 |
-| source_url | TEXT | 원본 공고 주소 |
-| apply_url | TEXT | 신청 주소 (제공 시) |
-| updated_at | TIMESTAMPTZ | 데이터 갱신일 |
+- 공고 중복은 `(source, external_id)`, 관심 공고 중복은 `(user_id, program_id)`의 UNIQUE 제약으로 방지한다.
+- 프로필·관심 공고는 본인 데이터만 접근하도록 RLS 정책을 둔다. 추천·상담 생성과 공고·문서 관리는 서버에서 권한을 확인한다.
+- 소득·자산 정보는 정확한 금액이 아니라 선택 구간으로 저장한다. 주민등록번호 등 불필요한 개인정보는 수집하지 않는다.
+- RAG는 현재 공공 API에서 가져온 **공고 요약 데이터**를 사용한다. 첨부 PDF나 원문 웹페이지 전체를 색인한 기능은 아니다.
+- 기존 DB에 프로필 선택 정보 컬럼을 추가하는 [003_profile_intake.sql](./sql/migrations/003_profile_intake.sql)은 작업 폴더에 있으나, 계획서상 실제 DB 적용 확인이 남아 있다. 해당 컬럼을 사용하는 경우 DB 마이그레이션 상태를 먼저 확인해야 한다.
 
-### 4.3 recommendations — AI 추천 내역
+## 5. Git 주소 및 공개 상태
 
-| 컬럼명 | 자료형 | 설명 |
-|---|---|---|
-| id | UUID (PK) | 추천 ID |
-| user_id | UUID (FK) | auth.users.id 참조 |
-| program_id | UUID (FK) | support_programs.id 참조 |
-| match_score | INTEGER | 조건 기반 추천 적합도 (0~100) |
-| reason | TEXT | 추천 이유 및 확인 필요 사항 |
-| created_at | TIMESTAMPTZ | 추천 생성일 |
+| 항목 | 현재 상태 |
+|---|---|
+| GitHub 주소 | [https://github.com/ccangse18/CompetencyTest](https://github.com/ccangse18/CompetencyTest) |
+| 공개 여부 | **Public** — 저장소 정보를 확인함 |
+| README | [README.md](./README.md)가 있으며 실행·API·기능 안내를 제공 |
+| 배포 주소 | 현재 저장소에서 배포 URL 또는 배포 구성을 확인하지 못함 |
 
-### 4.4 bookmarks — 관심 지원사업
+이 분석 시점에 로컬 작업 폴더에는 커밋되지 않은 수정과 미추적 파일이 있다. 따라서 **현재 작업 폴더의 코드·SQL이 공개 GitHub 저장소에 모두 반영된 상태라고 단정할 수 없다.** 공유 전 변경 사항을 검토하고 필요한 파일을 커밋·푸시해야 한다. `.env`는 `.gitignore` 대상이므로 실제 인증 키와 비밀번호를 커밋하거나 공유하지 않는다.
 
-| 컬럼명 | 자료형 | 설명 |
-|---|---|---|
-| id | UUID (PK) | 즐겨찾기 ID |
-| user_id | UUID (FK) | auth.users.id 참조 |
-| program_id | UUID (FK) | support_programs.id 참조 |
-| created_at | TIMESTAMPTZ | 등록일 |
+## 현재 구현 상태와 남은 작업
 
-### 4.5 chat_history — AI 상담 내역
+| 기능 | 확인된 상태 |
+|---|---|
+| 회원가입·로그인·사용자 확인 | Supabase Auth 연동 API 구현 |
+| 프로필 | 본인 데이터 API 구현. 전체 프로필을 직접 편집하는 전용 화면은 후속 작업 |
+| 공고 | 기업마당 및 중앙부처 복지서비스 수집·저장·검색 API 구현 |
+| 추천 | 프로필·공고의 조건 기반 점수화, 선택적 Gemini 설명, 추천 이력 구현 |
+| 상담·RAG | 프로필 변경안 확인/승인, 공고 요약 검색, 검증된 인용·링크 제공 구현 |
+| 즐겨찾기·관리자 | 북마크와 관리자 권한 기반 수집·색인 기능 구현 |
+| 후속 범위 | PDF·원문 전체 색인, 지자체 전체 자료, 자동 수집, 토큰 갱신/서버 로그아웃, 배포 |
 
-| 컬럼명 | 자료형 | 설명 |
-|---|---|---|
-| id | UUID (PK) | 상담 ID |
-| user_id | UUID (FK) | auth.users.id 참조 |
-| question | TEXT | 사용자 질문 |
-| answer | TEXT | AI 답변 |
-| profile_proposal | JSONB | 확인 전 프로필 변경안·근거·기준 버전·적용 상태 |
-| sources | JSONB | 검증된 공고 인용·발췌·원문 링크 |
-| created_at | TIMESTAMPTZ | 상담일 |
+### 검증 메모
 
-### 4.6 support_documents — RAG 검색 문서
-
-| 컬럼명 | 자료형 | 설명 |
-|---|---|---|
-| id | UUID (PK) | 문서 ID |
-| program_id | UUID (FK) | support_programs.id 참조 |
-| content | TEXT | 검색용 문서 또는 문서 조각 |
-| embedding | VECTOR | 검색 RPC에서 768차원 검증 |
-| embedding_model | TEXT | 문서 임베딩 모델 구분 |
-| chunk_index | INTEGER | 공고별 문서 조각 번호 |
-| source_updated_at | TIMESTAMPTZ | 색인할 때 공고의 갱신 시각 |
-| created_at | TIMESTAMPTZ | 등록일 |
-
-**테이블 관계 및 보안**
-
-- auth.users → profiles : 1:1
-- auth.users → recommendations / bookmarks / chat_history : 각각 1:N
-- support_programs → recommendations / bookmarks / support_documents : 각각 1:N
-- 공고 중복 수집 방지를 위해 (source, external_id)에 UNIQUE 제약 설정
-- 즐겨찾기 중복 방지를 위해 (user_id, program_id)에 UNIQUE 제약 설정
-- Supabase RLS로 사용자별 데이터 접근을 제한하고 관리자 권한을 별도로 확인한다.
-- 주민등록번호 등 불필요한 개인정보는 수집하지 않으며 AI에 전달하는 개인정보를 최소화한다.
-
-## 5. GIT 주소
-
-- GitHub Repository URL: [실제 GitHub 주소 입력]
-- Repository 공개 여부: Public 설정 예정
-- README.md: 초기 구조와 작업 규칙 작성 완료. 기능 구현 후 실행 방법과 API 안내 보완 예정
-- Render 배포 URL: [배포 완료 후 주소 입력]
-
-실제 API 키, Supabase 비밀키, 환경변수 파일 및 회원 개인정보는 GitHub에 업로드하지 않는다.
+2026-12-23 로컬 검증에서 Python 테스트 **190개 중 189개 통과, 1개 실패**했다. 실패한 테스트는 `test_patch_preserves_omitted_fields_and_clears_explicit_null`이며, PATCH 프로필 테스트가 기대한 200 대신 404를 반환했다. JavaScript 테스트는 실행 환경에 `node` 명령이 없어 이번 검증에서는 실행하지 못했다. 이 결과는 해당 시점의 로컬 작업 폴더 기준이며, 실제 Supabase·외부 API·Gemini 전체 연동 테스트와는 구분해야 한다.
 
 ---
 
-**개발 계획:** 기본 환경 구축 → 회원 인증 및 프로필 CRUD → 지원사업 API 연동 → 검색 및 AI 추천 → RAG 상담 및 즐겨찾기 → 화면 구현 및 테스트 → 배포
-
-※ 본 문서는 개발 예정인 프로젝트 설계 요약서이며, 실제 구현 결과에 따라 사용 기술, 디렉토리 및 테이블 구조를 수정한다.
+**요약:** 지원ON은 Supabase 기반 회원·프로필·공고 데이터를 사용해 공공 지원정보를 검색하고, 조건 기반 추천과 근거를 제시하는 RAG 상담을 제공하는 Python 웹 API 프로젝트다. AI 결과는 신청 자격 판정이 아니며, 공식 공고 확인을 전제로 한다.

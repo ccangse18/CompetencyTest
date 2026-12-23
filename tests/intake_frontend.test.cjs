@@ -1,0 +1,5 @@
+const test=require('node:test'), assert=require('node:assert/strict');
+const {labels,format,remaining}=require('../static/js/intake.js');
+test('소득·재산 범위의 한글 표시와 미입력 구분',()=>{assert.equal(format('asset_band','under_5000'),'5천만원 미만');assert.match(format('household_income_band','under_100'),/100만원/);assert.equal(format('children_count',0),'0');assert.equal(format('household_size',null),'입력 없음');});
+test('저장된 정보와 건너뛴 질문은 재질문하지 않고 사업 질문은 조건부',()=>{const defs=[{field:'region'},{field:'children_count'},{field:'asset_band'},{field:'business_status',business_only:true}];assert.deepEqual(remaining(defs,{region:'서울',children_count:0},{},new Set(['asset_band'])),[]);assert.deepEqual(remaining(defs,{region:'서울',children_count:0},{interests:['창업']},new Set(['asset_band'])),[{field:'business_status',business_only:true}]);});
+test('금융·가구 정보도 승인 가능한 표시 필드로만 관리',()=>{assert.ok(labels.household_income_band);assert.ok(labels.household_size);assert.equal(labels.user_id,undefined);});

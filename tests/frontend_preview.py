@@ -60,6 +60,22 @@ def create_preview_app():
     async def preview_only(request, call_next):
         nonlocal profile
         path = request.url.path
+        if path.startswith("/intake/"):
+            if request.headers.get("authorization") != "Bearer frontend-test-access":
+                return JSONResponse(status_code=401,content={"detail":"Login required"})
+            from src.model.intake_model import definitions, pending_questions, display_value, LABELS
+            if path == "/intake/me":
+                return JSONResponse(content={"profile":profile,"profile_version":profile.get("updated_at") if profile else None,"definitions":definitions(),"questions":pending_questions(profile)})
+            if path == "/intake/review":
+                from uuid import uuid4
+                body = await request.json()
+                if not body.get("confirm_review"):
+                    return JSONResponse(status_code=422,content={"detail":"Confirm required"})
+                proposal = {"status":"pending","profile_version":profile.get("updated_at") if profile else None,"changes":[{"field":field,"previous_value":(profile or {}).get(field),"proposed_value":value,"evidence":"사용자가 선택: "+display_value(field,value)} for field,value in body["answers"].items()],"applied_fields":[]}
+                row = {"id":str(uuid4()),"question":"질문형 상담 답변 검토","answer":"선택한 답변을 승인한 뒤 프로필에 저장합니다.","profile_proposal":proposal,"sources":[],"created_at":"2026-12-23T00:00:00Z"}
+                records.insert(0,row)
+                return JSONResponse(status_code=201,content={**row,"chat_id":row["id"],"follow_up_questions":[],"warnings":[],"rag_status":"disabled"})
+            return JSONResponse(status_code=404,content={"detail":"Preview only"})
         if path.startswith("/admin/"):
             if request.headers.get("authorization") != "Bearer frontend-test-access":
                 return JSONResponse(status_code=401,content={"detail":"Login required"})
@@ -118,7 +134,21 @@ def create_preview_app():
             if request.headers.get("authorization") != "Bearer frontend-test-access":
                 return JSONResponse(status_code=401, content={"detail": "Login required"})
             if path == "/profile/me":
+                if request.method == "DELETE":
+                    from fastapi import Response
+                    profile = None
+                    return Response(status_code=204)
+                if request.method == "PUT":
+                    body = await request.json()
+                    if body["profile_version"] != ((profile or {}).get("updated_at")):
+                        return JSONResponse(status_code=409,content={"detail":"Conflict"})
+                    from datetime import datetime, timezone
+                    profile = {**(profile or {}),**body["changes"],"updated_at":datetime.now(timezone.utc).isoformat(),"user_id":signed_in_user.id}
                 return JSONResponse(content=profile) if profile else JSONResponse(status_code=404, content={"detail":"No profile"})
+            if path.startswith("/chat/") and request.method == "DELETE":
+                from fastapi import Response
+                records[:] = [row for row in records if row["id"] != path.split("/")[-1]]
+                return Response(status_code=204)
             if path == "/chat/me":
                 page = int(request.query_params.get("page", 1))
                 return JSONResponse(content={"items":records[(page-1)*10:page*10],"total":len(records),"page":page,"page_size":10})
@@ -141,7 +171,7 @@ def create_preview_app():
                 proposal.update(status="applied",applied_fields=body["fields"])
                 return JSONResponse(content={"profile":profile,"applied_fields":body["fields"],"recommendations":{"items":[],"warnings":[],"message":"조건에 맞는 추천이 없습니다."} if body.get("run_recommendations") else None,"warnings":[],"message":"선택한 프로필 변경을 저장했습니다."})
             return JSONResponse(status_code=404,content={"detail":"Preview only"})
-        if not path.startswith("/programs/") and path not in {"/", "/admin", "/programs", "/bookmarks", "/recommendations", "/chat", "/login", "/signup", "/auth/login", "/auth/signup", "/auth/me"} and not path.startswith("/static/"):
+        if not path.startswith("/programs/") and path not in {"/", "/profile", "/admin", "/programs", "/bookmarks", "/recommendations", "/chat", "/login", "/signup", "/auth/login", "/auth/signup", "/auth/me"} and not path.startswith("/static/"):
             return JSONResponse(status_code=404, content={"detail": "Preview only"})
         return await call_next(request)
 

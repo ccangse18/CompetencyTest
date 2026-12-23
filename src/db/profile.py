@@ -4,10 +4,11 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from src.api.db_api import get_client
+from src.model.profile_model import ProfileCreateModel
 
 
 # 서버 코드가 전달할 수 있는 프로필 항목을 명시한다.
-PROFILE_FIELDS = {"birth_year", "region", "occupation", "business_status", "business_type", "business_start_date", "interests"}
+PROFILE_FIELDS = set(ProfileCreateModel.model_fields)
 
 
 def _check_fields(data: dict) -> None:

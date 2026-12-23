@@ -101,7 +101,7 @@
         method, headers, signal: controller.signal, credentials: "same-origin",
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const data = await response.json().catch(() => null);
+      const data = response.status === 204 ? {} : await response.json().catch(() => null);
       if (!response.ok) {
         if (authenticated && response.status === 401 && readSession()?.access_token === requestToken) {
           clearSession();
@@ -215,7 +215,7 @@
         if (data.session) {
           storeSession(data.session);
           const next = new URLSearchParams(window.location.search).get("next");
-          const destination = next === "chat" ? "/chat" : next === "recommendations" ? "/recommendations" : next === "bookmarks" ? "/bookmarks" : next === "admin" ? "/admin" : "/";
+          const destination = next === "chat" ? "/chat" : next === "recommendations" ? "/recommendations" : next === "bookmarks" ? "/bookmarks" : next === "admin" ? "/admin" : next === "profile" ? "/profile" : "/";
           window.location.assign(destination);
         } else if (kind === "signup") {
           showMessage(message, "가입 요청을 처리했습니다. 받은 메일에서 이메일 인증을 마친 뒤 로그인해 주세요.", "success");

@@ -118,6 +118,21 @@ def rank_programs(profile: dict, programs: list[dict], today: date):
             points = min(40, 20 * len(hits))
             score += points
             matched.append(f"프로필 관심 키워드 {len(hits)}개가 공고 내용에 포함됩니다 (+{points}).")
+        if welfare:
+            if profile.get("children_count", 0) and any(term in searchable for term in ["아동", "자녀", "보육", "돌봄"]):
+                score += 10
+                matched.append("입력한 자녀 정보와 공고의 아동·돌봄 주제가 관련됩니다 (+10). 자녀 연령·가구 기준은 미확인입니다.")
+            if profile.get("housing_type") in {"월세", "전세", "공공임대"} and any(term in searchable for term in ["주거", "임차", "월세"]):
+                score += 10
+                matched.append("입력한 주거 형태와 공고의 주거 주제가 관련됩니다 (+10). 세부 임차 요건은 미확인입니다.")
+            if profile.get("household_income_band") or profile.get("asset_band"):
+                checks.append("선택한 소득·재산 범위는 참고 정보로 보관했습니다. 소득인정액·재산 환산·공제 기준이 없어 금액 자격 비교나 가점·제외에 사용하지 않았습니다.")
+            else:
+                checks.append("가구 소득·재산 정보가 미입력입니다. 이를 0원이나 저소득으로 가정하지 않습니다.")
+            if profile.get("household_size"):
+                checks.append("입력한 가구원 수와 해당 사업의 가구 인정 범위가 같은지 확인해야 합니다.")
+            if profile.get("receiving_supports"):
+                checks.append("현재 받는 지원과 이 사업의 중복 수혜·차감 규정은 공식 기관에 확인하세요.")
         target = _plain(program.get("eligibility") or "")
         status = _plain(profile.get("business_status") or "")
         occupation = _plain(profile.get("occupation") or "")
@@ -185,7 +200,7 @@ def generate_recommendations(body: RecommendationRequest, user: CurrentUser):
         parts = ["[조건 기반 일치 근거]", *item["matched_conditions"]]
         if pid in explanations:
             parts.extend(["[Gemini 참고 설명]", explanations[pid]])
-        parts.extend(["[확인 사항]", *item["checks"], DISCLAIMER])
+        parts.extend(["[추가 확인이 필요한 조건]", *item["checks"], DISCLAIMER])
         records.append({"program_id": pid, "match_score": item["match_score"], "reason": "\n".join(parts)})
     saved = create_recommendations(user.id, records) if records else []
     by_id = {str(item["program"]["id"]): item["program"] for item in selected}

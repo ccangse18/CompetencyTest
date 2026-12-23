@@ -11,7 +11,7 @@ from src.model.document_model import AIQuote, CitationSource
 from src.model.recommend_model import RecommendationResponse
 
 
-ProfileField = Literal["birth_year", "region", "occupation", "business_status", "business_type", "business_start_date", "interests"]
+ProfileField = Literal["birth_year", "region", "occupation", "business_status", "business_type", "business_start_date", "interests", "household_size", "children_count", "housing_type", "household_income_band", "asset_band", "receiving_supports"]
 ProfileValue = str | StrictInt | list[str] | None
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
@@ -35,7 +35,7 @@ class ChatAIDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: ShortText
     follow_up_questions: list[ShortText] = Field(max_length=3)
-    profile_updates: list[AIProfileUpdate] = Field(max_length=8)
+    profile_updates: list[AIProfileUpdate] = Field(max_length=20)
     citations: list[AIQuote] = Field(default_factory=list, max_length=15)
 
 
@@ -52,7 +52,7 @@ class ProfileProposal(BaseModel):
     status: Literal["pending", "applied"] = "pending"
     # null이면 제안을 만들 당시 프로필이 없었다는 뜻이다.
     profile_version: str | None
-    changes: list[ProfileChange] = Field(min_length=1, max_length=8)
+    changes: list[ProfileChange] = Field(min_length=1, max_length=20)
     applied_fields: list[ProfileField] = Field(default_factory=list)
 
 
@@ -87,7 +87,7 @@ class ProfileConfirmRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: bool = Field(strict=True)
     # null이면 표시된 변경안을 전부 승인한다. 일부만 승인하려면 필드명을 선택한다.
-    fields: list[ProfileField] | None = Field(default=None, min_length=1, max_length=8)
+    fields: list[ProfileField] | None = Field(default=None, min_length=1, max_length=20)
     run_recommendations: bool = Field(default=False, strict=True)
     recommendation_limit: int = Field(default=5, ge=1, le=10, strict=True)
 

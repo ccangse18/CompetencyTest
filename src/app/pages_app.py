@@ -75,3 +75,8 @@ def admin_workspace():
     # sessionStorage Bearer 방식은 페이지 이동에 인증 헤더를 붙이지 못한다.
     # /admin은 안내 화면만 제공하고 실제 작업 폼은 검증된 fetch에만 전달한다.
     return {"html": (TEMPLATE_DIR / "admin_workspace.html").read_text(encoding="utf-8")}
+
+
+@router.get("/profile", response_class=HTMLResponse)
+def profile_page():
+    return render_page("profile.html", "내 프로필", "profile")

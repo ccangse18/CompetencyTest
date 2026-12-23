@@ -18,6 +18,7 @@ from src.app.profile_app import router as profile_router
 from src.app.recommend_app import router as recommend_router
 from src.app.chat_app import router as chat_router
 from src.app.bookmark_app import router as bookmark_router
+from src.app.intake_app import router as intake_router
 
 
 app = FastAPI(title="지원ON API", version="0.1.0")
@@ -28,6 +29,7 @@ app.include_router(support_router)
 app.include_router(recommend_router)
 app.include_router(chat_router)
 app.include_router(bookmark_router)
+app.include_router(intake_router)
 # HTML과 정적 파일을 API와 같은 서버에서 제공한다.
 app.include_router(pages_router)
 app.mount("/static", StaticFiles(directory=PROJECT_ROOT / "static"), name="static")

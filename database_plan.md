@@ -74,3 +74,8 @@ RAG 실제 검증: 사용자 SQL 적용, RPC 읽기·공개 공고 1건 교체/�
 - 기존 category/description/eligibility/source_url 필드에 공식 제공 내용을 매핑한다.
 - 날짜 미제공은 NULL 유지. 전국 서비스라는 조회 범위가 개인의 수급자격을 의미하지 않는다.
 - 스키마 컬럼·제약·RLS 변경 및 추가 마이그레이션 불필요. schema.sql에 출처 의미 주석만 먼저 추가한다.
+## 생활정보 선택 범위 확장
+- [ ] schema.sql을 먼저 갱신하고 003_profile_intake.sql에 기존 데이터를 유지하는 nullable 컬럼 추가와 CHECK 작성.
+- [ ] household_size(1~20), children_count(0~19), housing_type, household_income_band, asset_band, receiving_supports만 추가.
+- [ ] NULL은 미입력/삭제이며 정확 소득·재산·민감한 가구 신분을 저장하지 않는다. 기존 RLS/user_id 외래키 유지.
+- [ ] 가구원보다 자녀 수가 적도록 검사하며 부분 수정도 현재 정보와 합쳐 검증.

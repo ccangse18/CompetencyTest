@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from postgrest.exceptions import APIError
 from pydantic import ValidationError
 
-from src.api.llm_api import LLMError, consult_profile, redact_chat_text
+from src.api.llm_api import LLMError, consult_profile, redact_chat_text, redact_financial_text
 from src.api.rag_api import RAGError, embed_texts, get_embedding_model
 from src.db import document as document_db
 from src.model.document_model import CitationSource
@@ -23,8 +23,9 @@ from src.model.chat_model import (
     ChatHistoryResponse, ChatRequest, ChatResponse, ProfileChange,
     ProfileConfirmRequest, ProfileConfirmResponse, ProfileProposal,
 )
-from src.model.profile_model import ProfileUpdateModel
+from src.model.profile_model import ProfileUpdateModel, validate_merged_profile
 from src.model.recommend_model import RecommendationRequest
+from src.model.intake_model import pending_questions
 
 
 router = APIRouter(prefix="/chat", tags=["프로필 보완 AI 상담"], responses={
@@ -48,9 +49,9 @@ def _safe_profile(profile: dict | None) -> dict:
     if profile is None:
         return {}
     # 주민번호·계좌·연락처는 수집하지 않는다. 생년은 연령대로, 지역은 시도로 축소한다.
-    result = {key: redact_chat_text(str(profile[key]))[:100] for key in ["occupation", "business_status", "business_type", "business_start_date"] if profile.get(key) is not None}
+    result = {key: redact_financial_text(redact_chat_text(str(profile[key])))[:100] for key in ["occupation", "business_status", "business_type", "business_start_date"] if profile.get(key) is not None}
     result["region"] = _region(profile.get("region"))
-    result["interests"] = [redact_chat_text(value)[:100] for value in (profile.get("interests") or [])[:20]]
+    result["interests"] = [redact_financial_text(redact_chat_text(value))[:100] for value in (profile.get("interests") or [])[:20]]
     year = profile.get("birth_year")
     if isinstance(year, int) and 1900 <= year <= today_kst().year:
         age = today_kst().year - year
@@ -64,10 +65,11 @@ def build_chat_context(profile: dict | None, recent: list[dict], message: str) -
         "profile": _safe_profile(profile),
         # 최근 기록은 오래된 순서로 들어오며 전체 길이를 제한한다.
         "recent_dialogue": [{
-            "user": redact_chat_text(row.get("question") or "")[:1500],
-            "assistant": redact_chat_text(row.get("answer") or "")[:1500],
-        } for row in recent[-6:]],
-        "current_message": message,
+            "user": redact_financial_text(redact_chat_text(row.get("question") or ""))[:1500],
+            "assistant": redact_financial_text(redact_chat_text(row.get("answer") or ""))[:1500],
+        } for row in recent[-6:] if not (row.get("question") or "").startswith("질문형 상담 답변 검토")],
+        "current_message": redact_financial_text(message),
+        "next_profile_question": next((item["question"] for item in pending_questions(profile) if item["field"] not in {"household_income_band", "asset_band"}), None),
     }
 
 
@@ -75,6 +77,10 @@ def build_profile_proposal(profile, draft, message: str):
     changes = []
     ignored = 0
     for item in draft.profile_updates:
+        # 금융 범위는 추정하지 않고 별도 구조화 문답/직접 편집에서만 받는다.
+        if item.field in {"household_income_band", "asset_band"}:
+            ignored += 1
+            continue
         evidence = item.evidence.strip()
         # 과거 대화/AI 답변에서 추측한 값을 현재 진술처럼 저장하지 않는다.
         if not evidence or evidence not in message or "비공개]" in evidence:
@@ -391,6 +397,7 @@ def confirm_profile(chat_id: UUID, body: ProfileConfirmRequest, user: CurrentUse
     # 저장 당시에도 검증했고 승인 시에도 현재 날짜 기준으로 다시 검증한다.
     try:
         data = ProfileUpdateModel.model_validate({field: proposed[field] for field in fields}).model_dump(mode="json", exclude_unset=True)
+        validate_merged_profile(current, data)
     except ValidationError:
         raise HTTPException(409, "변경값을 현재 기준으로 적용할 수 없습니다. 다시 상담하세요.") from None
     try:

@@ -151,8 +151,9 @@ class ProfileRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         get.assert_called_once_with(UUID(USER_ID))
 
+    @patch("src.app.profile_app.profile_db.get_profile", return_value=PROFILE)
     @patch("src.app.profile_app.profile_db.update_profile", return_value=PROFILE)
-    def test_patch_preserves_omitted_fields_and_clears_explicit_null(self, update):
+    def test_patch_preserves_omitted_fields_and_clears_explicit_null(self, update, get):
         response = self.client.patch("/profile/me", headers=AUTH_HEADER, json={"region": None})
         self.assertEqual(response.status_code, 200)
         update.assert_called_once_with(UUID(USER_ID), {"region": None})

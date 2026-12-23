@@ -15,6 +15,14 @@ create table if not exists public.profiles (
     business_type text,
     business_start_date date,
     interests text[],
+    -- 선택 입력: 금액 자체가 아니라 사용자가 고른 넓은 범위만 저장한다.
+    household_size smallint check (household_size between 1 and 20),
+    children_count smallint check (children_count between 0 and 19),
+    housing_type text check (housing_type in ('자가','전세','월세','공공임대','기타')),
+    household_income_band text check (household_income_band in ('under_100','100_200','200_300','300_500','over_500')),
+    asset_band text check (asset_band in ('under_5000','5000_10000','10000_30000','over_30000')),
+    receiving_supports text[] check (cardinality(receiving_supports) <= 20),
+    constraint profiles_children_household_check check (children_count < household_size),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
