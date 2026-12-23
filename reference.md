@@ -18,7 +18,7 @@
 - templates/, static/, sql/, tests/는 저장소 루트에 유지한다.
 - 예: `app/chat_app.py` → `db/chat.py`(이전 상담 조회) → `api/llm_api.py`(응답 생성) → `db/chat.py`(상담 저장).
 - 상담 데이터는 `chat_history`를 사용한다. 아래 기존 예제의 `aichat`, `board`, `item`, `item_variant`는 지원ON 테이블이 아니다.
-- 기본 파일·계획·SQL 및 환경 설정·DB 클라이언트 생성 코드를 준비했다. 실제 서버·인증·AI는 미구현이며 실제 DB 연결·적용은 미검증이다.
+- 환경 설정·DB 연결·인증·프로필 CRUD·기업마당 공고 수집·조회 API를 구현했다. 회원 인증과 프로필 저장은 사용자 실제 확인 완료. 기업마당 수집·저장은 키가 없어 모의 테스트만 완료했으며 AI는 미구현이다.
 - Backend·Frontend 작업 전 각 계획서를 갱신하고 DB 작업은 schema.sql을 먼저 반영한다. 기존 스키마 변경은 최소화한다.
 - 구체적인 전체 폴더 트리는 요약서와 README.md를 기준으로 한다.
 

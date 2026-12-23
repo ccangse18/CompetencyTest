@@ -28,10 +28,10 @@ def get_required_env(name: str) -> str:
     return value
 
 
-def get_supabase_settings() -> tuple[str, str]:
+def get_supabase_settings(key_name: str = "SUPABASE_SERVICE_ROLE_KEY") -> tuple[str, str]:
     # 필요한 시점에 검사하므로 DB를 쓰지 않는 다른 모듈까지 막지 않는다.
     url = get_required_env("SUPABASE_URL")
-    key = get_required_env("SUPABASE_SERVICE_ROLE_KEY")
+    key = get_required_env(key_name)
 
     # 주소를 구성 요소로 나눠 검사한다. 잘못된 주소 자체는 출력하지 않는다.
     try:
@@ -58,3 +58,12 @@ def get_supabase_settings() -> tuple[str, str]:
 
     # 두 값을 묶어서 반환한다. 비밀키가 있으므로 이 반환값은 출력하지 않는다.
     return url.rstrip("/"), key
+
+
+def get_auth_settings() -> tuple[str, str]:
+    # 로그인용 키는 서버 DB 전용 키와 구분한다.
+    # Supabase의 새 Publishable key 또는 기존 anon key를 이 변수에 넣는다.
+    url, key = get_supabase_settings("SUPABASE_PUBLISHABLE_KEY")
+    if key.startswith("sb_secret_") or key == os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip():
+        raise ValueError("SUPABASE_PUBLISHABLE_KEY에는 서버 전용 키를 사용할 수 없습니다.")
+    return url, key

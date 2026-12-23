@@ -9,6 +9,6 @@ auth.users는 Supabase Auth가 관리하므로 이 SQL에서 생성하지 않는
 pgvector 확장을 extensions 스키마에 설치한다. 이미 다른 스키마에 설치되어 있으면 적용 전 설치 위치를 확인한다.
 임베딩 모델이 정해지지 않아 embedding은 차원 없는 vector이며 검색 함수·벡터 인덱스는 후속 작업이다.
 이 SQL은 초기 구축용이다. 기존 테이블의 구조를 자동 변경하지 않는다.
-실제 Supabase에는 아직 적용하지 않았다.
+사용자가 SQL 전체 적용 성공을 확인했으며 support_programs의 실제 읽기 조회 [] 반환도 확인했다. 사용자별 RLS 동작은 별도 검증이 필요하다.
 
 RLS 참고: https://supabase.com/docs/guides/database/postgres/row-level-security

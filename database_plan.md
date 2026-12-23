@@ -8,7 +8,7 @@
 
 ## 적용 순서
 - [x] sql/schema.sql 작성
-- [ ] 새 Supabase 프로젝트의 SQL Editor에서 schema.sql 전체 실행
+- [x] Supabase SQL Editor에서 schema.sql 전체 실행 (사용자 성공 보고)
 - [ ] 6개 테이블, FK, UNIQUE, RLS 및 권한 확인
 - [ ] 서로 다른 두 로그인 사용자와 비로그인 요청으로 접근 범위 검증
 - [ ] 임베딩 제공자·모델·차원 확정
@@ -26,4 +26,13 @@
 - 재실행 시 같은 이름의 이 프로젝트 정책은 재생성한다. 다른 이름의 기존 정책은 변경하지 않는다.
 - 기존 테이블이 있다면 구조와 정책을 먼저 비교한다. 데이터 삭제 SQL은 포함하지 않는다.
 - embedding 차원은 아직 고정하지 않았고 updated_at 자동 갱신은 구현하지 않았다.
-- 실제 Supabase 실행 검증은 아직 수행하지 않았다.
+- 실제 support_programs 읽기 조회 [] 반환으로 연결을 확인했다. 테이블 전체 제약·RLS 동작 검증은 아직 남아 있다.
+- 프로필 CRUD는 기존 profiles 컬럼을 사용하므로 이번 작업에서 schema.sql은 변경하지 않았다.
+
+## 기업마당 수집 DB 검토
+- support_programs의 기존 컬럼과 (source, external_id) UNIQUE를 그대로 사용한다.
+- source는 bizinfo, external_id는 기업마당 공고 ID로 저장한다.
+- upsert 입력에서 id를 제외해 기존 UUID와 연결된 추천·즐겨찾기를 유지한다.
+- 재수집 시 updated_at은 수집 시각(UTC)으로 갱신한다. 원본 등록일을 뜻하지 않는다.
+- 신청기간 원문은 description에 보존한다. 지역 태그가 없으면 region은 null이다.
+- 테이블·컬럼·RLS 변경이나 SQL 재적용은 필요하지 않다.
