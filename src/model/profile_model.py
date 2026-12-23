@@ -35,6 +35,13 @@ class ProfileCreateModel(BaseModel):
             raise ValueError("자녀 수는 본인을 포함한 가구원 수보다 적어야 합니다.")
         return self
 
+    @field_validator("receiving_supports")
+    @classmethod
+    def check_supports(cls, value):
+        if value is not None and "없음" in value and len(value) > 1:
+            raise ValueError("받는 지원이 없으면 없음만 선택하세요.")
+        return value
+
     @field_validator("birth_year")
     @classmethod
     def check_birth_year(cls, value):

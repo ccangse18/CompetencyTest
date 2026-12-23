@@ -286,7 +286,8 @@ def chat(body: ChatRequest, user: CurrentUser):
         recent = chat_db.recent_chats(user.id)
     except APIError as error:
         _db_error(error)
-    message = redact_chat_text(body.message)
+    # 자유대화에 직접 적은 금융 문장은 저장/외부 전송 전에 가린다. 범위 선택은 문답으로 받는다.
+    message = redact_financial_text(redact_chat_text(body.message))
     context = build_chat_context(profile, recent, message)
     documents, rag_status, rag_warnings = retrieve_chat_sources(context) if body.use_rag else ([], "disabled", [])
     requested = requested_evidence_fields(message)

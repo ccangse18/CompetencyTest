@@ -75,7 +75,9 @@ RAG 실제 검증: 사용자 SQL 적용, RPC 읽기·공개 공고 1건 교체/�
 - 날짜 미제공은 NULL 유지. 전국 서비스라는 조회 범위가 개인의 수급자격을 의미하지 않는다.
 - 스키마 컬럼·제약·RLS 변경 및 추가 마이그레이션 불필요. schema.sql에 출처 의미 주석만 먼저 추가한다.
 ## 생활정보 선택 범위 확장
-- [ ] schema.sql을 먼저 갱신하고 003_profile_intake.sql에 기존 데이터를 유지하는 nullable 컬럼 추가와 CHECK 작성.
-- [ ] household_size(1~20), children_count(0~19), housing_type, household_income_band, asset_band, receiving_supports만 추가.
-- [ ] NULL은 미입력/삭제이며 정확 소득·재산·민감한 가구 신분을 저장하지 않는다. 기존 RLS/user_id 외래키 유지.
-- [ ] 가구원보다 자녀 수가 적도록 검사하며 부분 수정도 현재 정보와 합쳐 검증.
+- [x] schema.sql을 먼저 갱신하고 003_profile_intake.sql에 기존 데이터를 유지하는 nullable 컬럼 추가와 CHECK 작성.
+- [x] household_size(1~20), children_count(0~19), housing_type, household_income_band, asset_band, receiving_supports만 추가.
+- [x] NULL은 미입력/삭제이며 정확 소득·재산·민감한 가구 신분을 저장하지 않는다. 기존 RLS/user_id 외래키 유지.
+- [x] 가구원보다 자녀 수가 적도록 검사하며 부분 수정도 현재 정보와 합쳐 검증.
+
+완료 검증: Python 203개/Node 27개 통과. 모의 Chrome으로 첫 문항 자동 표시·건너뛰기·검토→선택 승인·내 프로필 직접 편집·재질문 방지·로그아웃 제거 확인. 삭제는 모의 API/204 테스트 검증. Supabase에서 신규 컬럼 6개 준비됨을 limit=0으로 확인했고 실제 개인 정보는 변경하지 않았다. 신규 모바일 뷰포트는 이번 환경에서 미검증.

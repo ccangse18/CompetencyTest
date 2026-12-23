@@ -29,3 +29,5 @@ support_documents에 embedding_model/chunk_index/source_updated_at을 추가하�
 이번 작업에서 실제 SQL/RPC와 공개 공고 1건의 색인·검색·인용 검증까지 확인했다.
 
 생활·복지 지원 추가: 기존 support_programs.source의 text 컬럼에 welfare_central을 사용한다. 컬럼·제약·정책 변경이 없어 이 기능을 위한 추가 SQL 실행은 없다. 기존 데이터와 UUID는 유지한다.
+
+질문형 상담 선택 정보: 기존 DB에는 migrations/003_profile_intake.sql 전체를 적용한다. 6개 선택 컬럼과 CHECK를 추가하며 기존 프로필/RLS는 유지한다. 현재 개발 DB는 컬럼 준비가 읽기 전용(limit=0)으로 확인됐다.

@@ -71,11 +71,26 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.client.put('/profile/me',json={'profile_version':VERSION,'changes':{'asset_band':None},'confirm':False}).status_code,422)
 
     def test_financial_values_and_intake_history_not_sent_to_ai(self):
-        context=build_chat_context(PROFILE,[{'question':'질문형 상담 답변 검토\n월소득: 100만원','answer':'개인 범위 under_100'},{'question':'연봉은 1234만원입니다. 주거 지원을 찾아줘','answer':'재산 55555만원입니다.'}], '재산은 99999만원입니다. 교육이 궁금해요.')
+        context=build_chat_context(PROFILE,[{'question':'질문형 상담 답변 검토\n월소득: 100만원','answer':'개인 범위 under_100'},{'question':'연봉은 1234만원입니다. 주거 지원을 찾아줘','answer':'재산 55555만원입니다.'}], '재산은 99999만원입니다.\n교육이 궁금해요.')
         text=json.dumps(context,ensure_ascii=False)
         for value in ['100_200','under_5000','1234','55555','99999','under_100']:self.assertNotIn(value,text)
         self.assertIn('교육',text)
         self.assertIn('소득·재산',redact_financial_text('소득은 월 100만원입니다.'))
+
+    def test_decimal_financial_statement_is_fully_masked(self):
+        text = redact_financial_text("재산은 1.5억원입니다. 소득은 100만원입니다.")
+        for value in ["1.5", "100", "5억원"]:
+            self.assertNotIn(value, text)
+
+    @patch('src.app.chat_app.chat_db.delete_chat', return_value=True)
+    def test_delete_chat_only_uses_verified_owner(self, delete):
+        self.assertEqual(self.client.delete(f'/chat/{CID}').status_code, 204)
+        delete.assert_called_once_with(UUID(USER), UUID(CID))
+
+    @patch('src.app.profile_app.profile_db.delete_profile', return_value=True)
+    def test_delete_profile_only_uses_verified_owner(self, delete):
+        self.assertEqual(self.client.delete('/profile/me').status_code, 204)
+        delete.assert_called_once_with(UUID(USER))
 
     def test_free_chat_cannot_infer_financial_bands(self):
         draft=ChatAIDraft(answer='검토',follow_up_questions=[],profile_updates=[{'field':'asset_band','value':'under_5000','evidence':'재산 3000만원'}])

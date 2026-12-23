@@ -48,6 +48,11 @@
       };
       return adminMessages[data?.detail?.code] || "관리자 작업을 완료하지 못했습니다. 외부 API·DB 상태를 확인하세요. 일부 처리가 완료되었을 수 있으니 결과를 조회한 뒤 다시 실행하세요.";
     }
+    if (path.startsWith("/profile/") || path.startsWith("/intake/")) {
+      if (status === 409) return "프로필이 변경됐습니다. 다시 불러온 뒤 답변을 확인해 주세요.";
+      if (status === 422 || status === 400) return "가구원·자녀 수, 선택한 범위와 저장 동의를 확인해 주세요.";
+      if (status === 503) return "프로필 저장 설정을 확인하지 못했습니다. SQL 적용과 서버 설정을 확인해 주세요.";
+    }
     if (!path.startsWith("/auth/")) {
       if (status === 401) return "로그인이 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요.";
       if (status === 409) return "이미 반영했거나 프로필이 바뀐 변경안입니다. 최신 정보로 다시 상담해 주세요.";

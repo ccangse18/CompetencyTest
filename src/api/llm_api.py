@@ -91,8 +91,8 @@ def redact_chat_text(text: str) -> str:
 
 def redact_financial_text(text: str) -> str:
     # 금융 관련 진술이 있는 문장은 통째로 가려 숫자·범위를 외부 AI에 보내지 않는다.
-    parts = re.split(r"(?<=[.!?。\n])", text)
-    return " ".join("[소득·재산 정보는 별도 문답에서 관리]" if re.search(r"소득|연봉|월급|재산|자산|예금|보증금|부채|대출|저축|월수입|월수익", part) else part for part in parts)
+    parts = text.splitlines()
+    return " ".join("[소득·재산 정보는 별도 문답에서 관리]" if re.search(r"소득|연봉|월급|재산|자산|예금|보증금|부채|대출|저축|월수입|월수익|\d[\d,.]*\s*(?:만|억)?\s*원", part) else part for part in parts)
 
 def consult_profile(context: dict) -> ChatAIDraft:
     try:
