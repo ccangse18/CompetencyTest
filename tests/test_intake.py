@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from src.app.main import app
 from src.app.auth_app import get_current_user
-from src.app.chat_app import build_chat_context, build_profile_proposal
+from src.app.chat_app import build_chat_context, build_profile_proposal, safe_follow_up
 from src.api.llm_api import redact_financial_text
 from src.model.chat_model import ChatAIDraft
 from src.model.profile_model import ProfileCreateModel, validate_merged_profile
@@ -91,6 +91,32 @@ class IntakeTests(unittest.TestCase):
     def test_delete_profile_only_uses_verified_owner(self, delete):
         self.assertEqual(self.client.delete('/profile/me').status_code, 204)
         delete.assert_called_once_with(UUID(USER))
+
+    def test_profile_consultation_uses_saved_context_not_fixed_question(self):
+        context = build_chat_context({**PROFILE, 'housing_type':'월세'}, [], '주거 지원 신청은 어떻게 하나요?')
+        self.assertEqual(context['conversation_mode'], 'profile_consultation')
+        self.assertNotIn('next_profile_question', context)
+        self.assertEqual(context['profile']['household_size'], 3)
+        self.assertEqual(context['profile']['children_count'], 1)
+        self.assertEqual(context['profile']['housing_type'], '월세')
+        self.assertNotIn('household_income_band', context['profile'])
+        self.assertNotIn('asset_band', context['profile'])
+        self.assertNotIn('receiving_supports', context['profile'])
+
+    def test_followup_only_requests_relevant_missing_fact(self):
+        self.assertEqual(safe_follow_up(PROFILE, '교육 지원이 궁금해요'), [])
+        self.assertIn('주거 형태', safe_follow_up(PROFILE, '월세 지원이 궁금해요')[0])
+        self.assertEqual(safe_follow_up({**PROFILE, 'housing_type':'월세'}, '월세 지원이 궁금해요'), [])
+        self.assertEqual(safe_follow_up({**PROFILE, 'children_count':0}, '자녀 지원이 궁금해요'), [])
+        self.assertIn('자녀 수', safe_follow_up({**PROFILE, 'children_count':None}, '자녀 교육이 궁금해요')[0])
+
+    def test_conversation_facts_propose_only_changed_fields(self):
+        draft=ChatAIDraft(answer='변경안을 확인하세요.',follow_up_questions=[],profile_updates=[{'field':'housing_type','value':'월세','evidence':'현재 월세로 살아요'},{'field':'household_size','value':3,'evidence':'세 명이 함께 살아요'}])
+        original=dict(PROFILE)
+        proposal,ignored=build_profile_proposal(PROFILE,draft,'현재 월세로 살아요. 세 명이 함께 살아요.')
+        self.assertEqual(ignored,0)
+        self.assertEqual([item.field for item in proposal.changes],['housing_type'])
+        self.assertEqual(PROFILE,original)
 
     def test_free_chat_cannot_infer_financial_bands(self):
         draft=ChatAIDraft(answer='검토',follow_up_questions=[],profile_updates=[{'field':'asset_band','value':'under_5000','evidence':'재산 3000만원'}])

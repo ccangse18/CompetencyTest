@@ -25,7 +25,6 @@ from src.model.chat_model import (
 )
 from src.model.profile_model import ProfileUpdateModel, validate_merged_profile
 from src.model.recommend_model import RecommendationRequest
-from src.model.intake_model import pending_questions
 
 
 router = APIRouter(prefix="/chat", tags=["프로필 보완 AI 상담"], responses={
@@ -52,6 +51,12 @@ def _safe_profile(profile: dict | None) -> dict:
     result = {key: redact_financial_text(redact_chat_text(str(profile[key])))[:100] for key in ["occupation", "business_status", "business_type", "business_start_date"] if profile.get(key) is not None}
     result["region"] = _region(profile.get("region"))
     result["interests"] = [redact_financial_text(redact_chat_text(value))[:100] for value in (profile.get("interests") or [])[:20]]
+    # 상담과 직접 관련된 비금융 정보만 추가한다. 소득·재산·수급 내역은 보내지 않는다.
+    for key in ["household_size", "children_count"]:
+        if type(profile.get(key)) is int:
+            result[key] = profile[key]
+    if profile.get("housing_type") in {"자가", "전세", "월세", "공공임대", "기타"}:
+        result["housing_type"] = profile["housing_type"]
     year = profile.get("birth_year")
     if isinstance(year, int) and 1900 <= year <= today_kst().year:
         age = today_kst().year - year
@@ -69,9 +74,23 @@ def build_chat_context(profile: dict | None, recent: list[dict], message: str) -
             "assistant": redact_financial_text(redact_chat_text(row.get("answer") or ""))[:1500],
         } for row in recent[-6:] if not (row.get("question") or "").startswith("질문형 상담 답변 검토")],
         "current_message": redact_financial_text(message),
-        "next_profile_question": next((item["question"] for item in pending_questions(profile) if item["field"] not in {"household_income_band", "asset_band"}), None),
+        "conversation_mode": "profile_consultation" if profile is not None else "first_consultation",
+        "missing_profile_fields": [key for key in ["region", "interests", "occupation", "household_size", "children_count", "housing_type"] if (profile or {}).get(key) is None or (profile or {}).get(key) == []],
     }
 
+
+
+def safe_follow_up(profile: dict | None, message: str) -> list[str]:
+    current = profile or {}
+    if not current.get("region"):
+        return ["관련 지역의 지원을 살펴보려면 거주 또는 사업 지역을 시·도 단위로 알려주시겠어요?"]
+    if re.search(r"주거|월세|전세|임차", message) and not current.get("housing_type"):
+        return ["주거 지원 내용을 확인하는 데 필요한 현재 주거 형태(자가·전세·월세 등)를 알려주시겠어요? 건너뛰어도 됩니다."]
+    if re.search(r"자녀|아동|보육|양육|돌봄", message) and current.get("children_count") is None:
+        return ["자녀 관련 지원을 살펴볼 수 있도록 부양하는 자녀 수를 알려주시겠어요? 건너뛰어도 됩니다."]
+    if not profile:
+        return ["지금 가장 궁금한 지원 분야가 무엇인가요?"]
+    return []
 
 def build_profile_proposal(profile, draft, message: str):
     changes = []
@@ -304,7 +323,7 @@ def chat(body: ChatRequest, user: CurrentUser):
         status = 503 if error.code == "gemini_not_configured" else 502
         raise HTTPException(status, {"code": error.code, "message": "AI 상담 응답을 생성하지 못했습니다. Gemini 설정과 서비스 상태를 확인하세요. 프로필은 변경하지 않았습니다."}) from None
     proposal, ignored = build_profile_proposal(profile, draft, message)
-    questions = [redact_chat_text(text) for text in draft.follow_up_questions]
+    questions = [redact_chat_text(text) for text in draft.follow_up_questions[:1]]
     sources, invalid_citation = validate_citations(draft, documents) if body.use_rag else ([], False)
     answer = redact_chat_text(draft.answer)
     if body.use_rag and requested:
@@ -318,16 +337,13 @@ def chat(body: ChatRequest, user: CurrentUser):
         if documents or invalid_citation:
             rag_status = "unverified"
             rag_warnings.append("답변의 인용 근거를 검증하지 못해 구체 공고 설명은 제공하지 않습니다.")
-        answer = "현재 질문에 대해 검증된 공고 근거를 확보하지 못했습니다. 구체적인 사업명·금액·기한을 확정하지 않고 프로필 보완을 도와드리겠습니다."
+        answer = "현재 질문에 대해 검증된 공고 근거를 확보하지 못했습니다. 구체적인 사업명·금액·기한은 확정할 수 없습니다. 저장된 정보와 현재 질문을 바탕으로 필요한 확인 사항을 함께 정리하겠습니다."
         # 미검증 답변뿐 아니라 후속 질문에 섞인 공고 주장도 그대로 노출하지 않는다.
         if proposal:
-            questions = ["제안한 프로필 변경 내용이 맞나요? 맞으면 별도 승인 API로 확인해 주세요."]
-        elif not (profile or {}).get("region"):
-            questions = ["거주 또는 사업 지역을 시·도 단위로 알려주시겠어요?"]
-        elif not (profile or {}).get("interests"):
-            questions = ["어떤 지원 분야에 관심이 있나요?"]
+            questions = ["제안한 프로필 변경 내용이 맞나요? 맞으면 화면에서 저장할 항목을 선택하고 승인해 주세요."]
         else:
-            questions = ["프로필에 추가하거나 바꾸고 싶은 사업자 상태·업종·관심 분야가 있나요?"]
+            # 인용 검증이 안 된 모델의 공고 주장은 버리고, 현재 질문에 필요한 항목만 묻는다.
+            questions = safe_follow_up(profile, message)
     elif sources:
         rag_status = "matched"
         for index, source in enumerate(sources, start=1):
