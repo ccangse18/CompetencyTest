@@ -1,7 +1,8 @@
 <dialog id="ai-chat-dialog" class="ai-chat-dialog" aria-labelledby="ai-chat-title" aria-describedby="ai-chat-description">
-  <header class="ai-chat-header"><div><p class="eyebrow">지원ON 상담</p><h2 id="ai-chat-title">상담할 내용</h2><p id="ai-chat-description" class="small-text">질문을 보내면 AI 상담 페이지에 답변과 프로필 변경안이 표시됩니다.</p></div><button id="ai-chat-close" class="button button-secondary" type="button" autofocus aria-label="AI 상담창 닫기">닫기 ×</button></header>
+  <header class="ai-chat-header"><div><p class="eyebrow">지원ON 상담</p><h2 id="ai-chat-title">상담할 내용</h2><p id="ai-chat-description" class="small-text">이 창에서 질문과 AI 답변을 확인하세요. 프로필 변경안은 상담 페이지에서 승인합니다.</p></div><button id="ai-chat-close" class="button button-secondary" type="button" autofocus aria-label="AI 상담창 닫기">닫기 ×</button></header>
   <div class="ai-chat-body">
     <div id="chat-modal-status" class="notice" role="status" aria-live="polite" hidden></div>
+    <section aria-label="AI 상담 대화"><div id="chat-modal-conversation" class="modal-conversation" role="log" aria-live="polite" aria-relevant="additions text"></div><p id="chat-modal-empty">궁금한 지원을 질문해 주세요.</p></section>
     <form id="chat-form" class="panel composer" aria-label="상담 메시지 보내기">
       <label for="chat-message">상담할 내용</label>
       <textarea id="chat-message" name="message" rows="4" maxlength="2000" required aria-describedby="chat-message-help" placeholder="예: 부산에 살고 주거·교육·다문화 지원이 궁금해요."></textarea>
