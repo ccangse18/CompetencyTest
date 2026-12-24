@@ -8,7 +8,7 @@
   function remaining(defs,profile,answers,skipped){const merged={...(profile||{}),...answers};const business=(merged.interests||[]).some(v=>/창업|사업/.test(v));return defs.filter(spec=>!skipped.has(spec.field) && (profile?.[spec.field]==null || profile?.[spec.field]==="" || Array.isArray(profile?.[spec.field])&&!profile[spec.field].length) && (!spec.business_only||business));}
   if(typeof module!=="undefined" && module.exports){module.exports={labels,format,remaining,preferConversation};return;}
   window.ProfileFields=Object.freeze({labels,format});
-  if(document.body.dataset.page!=="chat")return;
+  if(!document.getElementById("intake-content"))return;
   const api=window.SupportON,$=id=>document.getElementById(id);
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
   let user=null,epoch=0,data=null,answers={},skipped=new Set(),position=0,busy=false,reviewing=false,paused=false;
@@ -58,6 +58,6 @@
     const row=el("div",null,"button-row");if(position>0)button(row,"이전 질문",()=>{position--;render();});button(row,"모르겠어요·건너뛰기",()=>{delete answers[spec.field];skipped.add(spec.field);render();});button(row,"지금까지 답변 확인",()=>{reviewing=true;render();});button(row,"자유롭게 대화하기",()=>{paused=true;render();});box.append(row);
   }
   async function load(){if(!user)return;const ticket=++epoch;busy=true;data=null;answers={};skipped.clear();position=0;reviewing=false;paused=false;render();try{const result=await api.apiRequest("/intake/me",{authenticated:true});if(ticket===epoch){data=result;paused=preferConversation(result.profile);}}catch{}finally{if(ticket===epoch){busy=false;render();}}}
-  function auth(state){const id=state.status==="authenticated"?state.user.id:null;if(id&&id===user)return;epoch++;user=id;data=null;answers={};skipped.clear();paused=false;busy=false;render();if(id)load();}
-  document.addEventListener("supporton:auth",event=>auth(event.detail));document.addEventListener("supporton:profile-saved",()=>load());auth(api.getAuthState());
+  function auth(state){const id=state.status==="authenticated"?state.user.id:null;if(id&&id===user)return;epoch++;user=id;data=null;answers={};skipped.clear();paused=false;busy=false;render();if(id && window.ChatModal?.isOpen())load();}
+  document.addEventListener("supporton:auth",event=>auth(event.detail));document.addEventListener("supporton:profile-saved",()=>load());document.addEventListener("supporton:chat-open",()=>{if(user&&!data&&!busy)load();});document.addEventListener("supporton:profile-changed",()=>{data=null;if(window.ChatModal?.isOpen())load();});auth(api.getAuthState());
 })();

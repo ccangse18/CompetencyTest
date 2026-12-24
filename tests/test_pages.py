@@ -39,7 +39,7 @@ class PageTests(unittest.TestCase):
         self.assertIn('인증 메일', signup)
 
     def test_static_assets_are_served_and_private_paths_not_exposed(self):
-        for path in ["/static/js/app.js", "/static/js/chat.js", "/static/js/recommend.js", "/static/js/bookmark.js", "/static/js/programs.js", "/static/js/admin.js", "/static/js/intake.js", "/static/js/profile.js", "/static/css/style.css"]:
+        for path in ["/static/js/app.js", "/static/js/chat.js", "/static/js/recommend.js", "/static/js/bookmark.js", "/static/js/programs.js", "/static/js/admin.js", "/static/js/intake.js", "/static/js/chat_modal.js", "/static/js/profile.js", "/static/css/style.css"]:
             self.assertEqual(self.client.get(path).status_code, 200)
         for path in ["/.env", "/static/../.env", "/templates/login.html", "/reference.md", "/private-page"]:
             self.assertEqual(self.client.get(path).status_code, 404)
@@ -65,6 +65,18 @@ class PageTests(unittest.TestCase):
         self.assertIn('id="admin-workspace" hidden', response.text)
         for path in ["/admin/support-programs/sync", "/admin/welfare-programs/sync", "/admin/support-documents/index"]:
             self.assertEqual(self.client.post(path, json={}).status_code, 401)
+
+    def test_single_global_chat_dialog_on_every_page(self):
+        for path in ["/", "/profile", "/recommendations", "/programs", "/bookmarks", "/admin", "/login", "/signup", "/chat"]:
+            with self.subTest(path=path):
+                html = self.client.get(path).text
+                self.assertEqual(html.count('id="ai-chat-dialog"'), 1)
+                self.assertEqual(html.count('id="chat-form"'), 1)
+                self.assertIn('aria-labelledby="ai-chat-title"', html)
+                self.assertIn('data-open-chat', html)
+                self.assertGreater(html.index('id="chat-form"'), html.index('<dialog'))
+                self.assertLess(html.index('id="chat-form"'), html.index('</dialog>'))
+                self.assertIn('id="ai-chat-close"', html)
 
     @patch("src.app.auth_app.auth_api.sign_up")
     def test_signup_api_and_page_routes_do_not_collide(self, signup):

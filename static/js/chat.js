@@ -21,7 +21,7 @@
     return {confirm:true,fields:selected,run_recommendations:Boolean(recommendations),recommendation_limit:5};
   }
   if (typeof module !== "undefined" && module.exports) { module.exports = {safeUrl,version,proposalState,confirmation,valueText}; return; }
-  if (document.body.dataset.page !== "chat") return;
+  if (!document.getElementById("chat-form")) return;
   const api = window.SupportON;
   const $ = id => document.getElementById(id);
   let epoch = 0, userId = null, profile = null, known = false, rows = [], page = 1, total = 0, busy = false;
@@ -142,7 +142,7 @@
     $("chat-message").value = ""; $("chat-character-count").textContent = "0 / 2000"; notice(""); renderProfile(); render();
     $("chat-workspace").hidden = !nextId; $("chat-auth-gate").hidden = Boolean(nextId);
     $("chat-gate-title").textContent = state.status === "loading" ? "로그인 확인 중" : state.status === "unavailable" ? "로그인 상태를 확인하지 못했습니다" : "로그인이 필요합니다";
-    if (nextId) load();
+    if (nextId && window.ChatModal?.isOpen()) load();
   }
   $("chat-form").addEventListener("submit",async event => {
     event.preventDefault(); const message = $("chat-message").value.trim(); if (busy || page !== 1 || !userId || !message) return;
@@ -159,6 +159,8 @@
   $("history-prev").addEventListener("click",() => load(page-1)); $("history-next").addEventListener("click",() => load(page+1)); $("return-latest").addEventListener("click",() => load(1));
   $("chat-auth-retry").addEventListener("click",() => api.refreshAuth());
   document.querySelectorAll("[data-chat-prompt]").forEach(button => button.addEventListener("click",() => { $("chat-message").value = button.dataset.chatPrompt; $("chat-message").dispatchEvent(new Event("input")); $("chat-message").focus(); }));
+  document.addEventListener("supporton:chat-open",()=>{if(userId&&!busy)load(page);});
+  document.addEventListener("supporton:profile-changed",()=>{if(userId&&!busy&&window.ChatModal?.isOpen())load(page);});
   document.addEventListener("supporton:intake-review",event=>{
     if(!userId)return;const result=event.detail;
     rows.unshift({...result,id:result.chat_id,question:"질문형 상담 답변 검토"});rows=rows.slice(0,10);page=1;total++;notice("답변 검토 기록을 만들었습니다. 아래 변경안에서 저장할 항목을 선택하고 승인하세요.");render();

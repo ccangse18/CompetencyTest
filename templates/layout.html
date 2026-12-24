@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/css/style.css">
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/bookmark.js" defer></script>
+  <script src="/static/js/chat_modal.js" defer></script>
   <script src="/static/js/intake.js" defer></script>
   <script src="/static/js/profile.js" defer></script>
   <script src="/static/js/chat.js" defer></script>
@@ -22,7 +23,7 @@
       <a class="brand" href="/" aria-label="지원ON 홈">지원<span>ON</span></a>
       <nav class="site-nav" aria-label="주요 메뉴">
         <a href="/" data-nav="home">홈</a>
-        <a href="/chat" data-nav="chat">AI 상담</a>
+        <a href="/chat" data-open-chat aria-haspopup="dialog" aria-controls="ai-chat-dialog" data-nav="chat">AI 상담</a>
         <a href="/programs" data-nav="programs">지원사업 찾기</a>
         <a href="/recommendations" data-nav="recommendations">맞춤 추천</a>
         <a href="/profile" data-nav="profile">내 프로필</a>
@@ -43,5 +44,6 @@
   <footer class="site-footer">
     <div class="container">지원ON · 정부지원사업을 찾는 첫걸음<br><span>추천과 AI 안내는 참고 정보이며, 최종 신청자격은 공식 공고에서 확인하세요.</span></div>
   </footer>
+  $chat_modal
 </body>
 </html>

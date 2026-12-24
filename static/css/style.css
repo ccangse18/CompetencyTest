@@ -154,3 +154,20 @@ button:disabled,textarea:disabled { cursor:not-allowed; }
 #profile-inputs input,#profile-inputs select { width:100%; max-width:100%; padding:10px; font:inherit; }
 #profile-inputs p { font-size:12px; color:var(--muted); }
 #profile-workspace { display:grid; gap:20px; }
+/* 전역 상담창: 페이지 상담 입력 영역은 제거하고 이 모달 하나만 사용한다. */
+.ai-chat-launcher { position:fixed; right:24px; bottom:24px; z-index:30; box-shadow:0 5px 22px #123c3440; }
+.ai-chat-dialog { width:min(1180px,calc(100vw - 48px)); max-width:none; height:min(900px,calc(100dvh - 48px)); max-height:calc(100dvh - 48px); padding:0; border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--background,#f5f7fa); overflow:hidden; box-shadow:0 20px 90px #071c294d; }
+.ai-chat-dialog[open] { display:flex; flex-direction:column; }
+.ai-chat-dialog::backdrop { background:rgb(12 24 32 / 60%); backdrop-filter:blur(4px); }
+.chat-modal-open { overflow:hidden; }
+.ai-chat-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:18px 24px; border-bottom:1px solid var(--line); background:white; flex-shrink:0; }
+.ai-chat-header h2 { font-size:24px; margin:0 0 5px; }
+.ai-chat-header p { margin:0 0 5px; }
+.ai-chat-body { overflow-y:auto; overscroll-behavior:contain; padding:20px; min-height:0; flex:1; }
+.ai-chat-dialog .chat-workspace { grid-template-columns:230px minmax(0,1fr); gap:18px; }
+.ai-chat-dialog .composer { position:sticky; bottom:0; z-index:1; box-shadow:0 -6px 18px #152e2712; }
+.ai-chat-dialog .composer textarea { min-height:82px; }
+.ai-chat-dialog .composer .field-help { margin-block:6px; }
+.ai-chat-dialog .chat-sidebar .panel { padding:16px; }
+.ai-chat-dialog #chat-status { scroll-margin-top:12px; }
+@media(max-width:800px) { .ai-chat-dialog { width:100vw; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; } .ai-chat-header { padding:14px 16px; } .ai-chat-header h2 { font-size:21px; } .ai-chat-header .small-text { font-size:12px; } .ai-chat-body { padding:12px; } .ai-chat-dialog .chat-workspace { grid-template-columns:1fr; } .ai-chat-launcher { right:16px; bottom:16px; } .ai-chat-dialog .chat-main { order:0; } .ai-chat-dialog .chat-sidebar { order:1; } .ai-chat-dialog .composer { padding:16px; } }
