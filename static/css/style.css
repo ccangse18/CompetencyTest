@@ -177,3 +177,13 @@ button:disabled,textarea:disabled { cursor:not-allowed; }
 .modal-chat-record { border-bottom:1px solid var(--line); padding:12px 0; }
 .modal-chat-record .user-message { background:#e1f2eb; padding:12px; border-radius:12px; }
 .modal-chat-record .message-text { white-space:pre-wrap; }
+
+.history-modal-open { overflow:hidden; }
+.history-dialog { width:min(1000px,calc(100vw - 48px)); height:min(800px,calc(100dvh - 48px)); }
+.history-view-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(0,2fr); gap:24px; margin-top:20px; }
+#history-view-detail { white-space:pre-wrap; overflow-wrap:anywhere; }
+#history-view-list [aria-pressed="true"] { background:#e1f2eb; font-weight:700; }
+@media(max-width:800px) { .history-dialog { width:100vw; height:100dvh; } .history-view-grid { grid-template-columns:1fr; } }
+
+.recommendation-modal-open { overflow:hidden; }
+#chat-recommendation-dialog { max-height:85dvh; }

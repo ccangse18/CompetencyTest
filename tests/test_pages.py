@@ -82,11 +82,24 @@ class PageTests(unittest.TestCase):
         html = self.client.get("/chat").text
         dialog = html[html.index('<dialog'):html.index('</dialog>')]
         self.assertIn('id="chat-form"', dialog)
-        for element in ['intake-panel', 'chat-conversation', 'profile-summary', 'chat-history-list']:
+        for element in ['intake-panel', 'profile-proposals', 'profile-summary']:
             self.assertNotIn('id="' + element + '"', dialog)
             self.assertIn('id="' + element + '"', html[:html.index('<dialog')])
         self.assertIn('AI와 상담하기', html)
         self.assertIn('href="/chat" data-nav="chat"', html)
+
+    def test_history_viewer_is_separate_from_chat_dialog(self):
+        html = self.client.get("/chat").text
+        self.assertEqual(html.count('id="history-dialog"'), 1)
+        self.assertIn('id="history-open"', html)
+        viewer = html[html.index('<dialog id="history-dialog"'):]
+        for name in ['history-view-list', 'history-view-detail', 'history-view-prev', 'history-view-next']:
+            self.assertIn('id="' + name + '"', viewer)
+        self.assertNotIn('id="chat-form"', viewer)
+        self.assertIn('id="chat-modal-conversation"', html)
+        self.assertNotIn('id="chat-conversation"', html)
+        self.assertNotIn('id="chat-history-list"', html)
+        self.assertIn('id="profile-proposals"', html)
 
     @patch("src.app.auth_app.auth_api.sign_up")
     def test_signup_api_and_page_routes_do_not_collide(self, signup):

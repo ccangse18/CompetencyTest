@@ -80,6 +80,21 @@ def build_chat_context(profile: dict | None, recent: list[dict], message: str) -
 
 
 
+def needs_support_evidence(message: str, recent: list[dict]) -> bool:
+    # 혼합 질문은 인사말이 있어도 지원 검색으로 처리한다.
+    support = r"지원|복지|공고|신청|자격|보조금|수급|창업|주거|월세|전세|생계|교육|다문화|보육|양육|돌봄|취업|장학|정부|정책|대상|접수|마감|대출|버팀목|소상공인|실업급여|기초연금|국민연금|행복주택|공공임대"
+    if re.search(support, message):
+        return True
+    # 단독 인사/감사는 이전 대화가 공고 상담이어도 자연스럽게 응답한다.
+    if re.fullmatch(r"[\s!?.~ㅎㅎㅋ]*(?:안녕(?:하세요|하십니까)?|반가워(?:요)?|고마워(?:요)?|감사(?:합니다|해요)|잘\s*가(?:요)?|hello|hi)[\s!?.~ㅎㅎㅋ]*", message, re.I):
+        return False
+    # '그건 언제까지야?'처럼 직전 공고에 이어지는 질문은 근거가 필요하다.
+    last_question = (recent[-1].get("question") or "") if recent else ""
+    if re.search(support, last_question) and re.search(r"그|이거|저거|언제|얼마|기간|가능|돼|되나|조건|더|알려|네|응", message):
+        return True
+    return False
+
+
 def safe_follow_up(profile: dict | None, message: str) -> list[str]:
     current = profile or {}
     if not current.get("region"):
@@ -308,9 +323,12 @@ def chat(body: ChatRequest, user: CurrentUser):
     # 자유대화에 직접 적은 금융 문장은 저장/외부 전송 전에 가린다. 범위 선택은 문답으로 받는다.
     message = redact_financial_text(redact_chat_text(body.message))
     context = build_chat_context(profile, recent, message)
-    documents, rag_status, rag_warnings = retrieve_chat_sources(context) if body.use_rag else ([], "disabled", [])
+    support_question = needs_support_evidence(message, recent)
+    use_evidence = body.use_rag and support_question
+    context["dialogue_intent"] = "support_information" if support_question else "friendly_conversation"
+    documents, rag_status, rag_warnings = retrieve_chat_sources(context) if use_evidence else ([], "disabled", [])
     requested = requested_evidence_fields(message)
-    context["rag_enabled"] = body.use_rag
+    context["rag_enabled"] = use_evidence
     context["requested_evidence_fields"] = requested
     context["retrieved_documents"] = [{
         "source_id": str(doc.source_id), "title": doc.title,
@@ -324,20 +342,22 @@ def chat(body: ChatRequest, user: CurrentUser):
         raise HTTPException(status, {"code": error.code, "message": "AI 상담 응답을 생성하지 못했습니다. Gemini 설정과 서비스 상태를 확인하세요. 프로필은 변경하지 않았습니다."}) from None
     proposal, ignored = build_profile_proposal(profile, draft, message)
     questions = [redact_chat_text(text) for text in draft.follow_up_questions[:1]]
-    sources, invalid_citation = validate_citations(draft, documents) if body.use_rag else ([], False)
+    sources, invalid_citation = validate_citations(draft, documents) if use_evidence else ([], False)
     answer = redact_chat_text(draft.answer)
-    if body.use_rag and requested:
+    if use_evidence and requested:
         # 대상·기간의 사실 문장은 문서 필드에서 직접 만든다. AI의 일괄 단정은 쓰지 않는다.
         answer, sources, evidence_warnings = build_targeted_answer(documents, requested)
         invalid_citation = False
         rag_warnings.extend(evidence_warnings)
     # 원문 링크는 생성 모델의 문자열 대신 DB의 검증된 링크만 붙인다.
     answer = re.sub(r"https?://[^\s<>]+", "[링크는 근거 목록 참조]", answer)
-    if body.use_rag and not sources:
+    if use_evidence and not sources:
         if documents or invalid_citation:
             rag_status = "unverified"
             rag_warnings.append("답변의 인용 근거를 검증하지 못해 구체 공고 설명은 제공하지 않습니다.")
-        answer = "현재 질문에 대해 검증된 공고 근거를 확보하지 못했습니다. 구체적인 사업명·금액·기한은 확정할 수 없습니다. 저장된 정보와 현재 질문을 바탕으로 필요한 확인 사항을 함께 정리하겠습니다."
+        answer = "함께 알아볼게요. 다만 지금 저장된 공고에서는 질문에 맞는 근거를 찾지 못했어요. 아직 구체적인 사업명이나 지원 금액·신청 기한을 안내하기는 어려워요. 말씀해 주신 상황을 바탕으로 확인할 조건을 하나씩 정리해 드릴게요."
+        if re.search(r"대출|버팀목", message):
+            answer = "대출을 어떻게 신청하는지 궁금하신 거군요. 함께 확인해 볼게요. 다만 현재 저장된 자료에서는 최신 공식 근거를 찾지 못해 해당 상품의 자격·금리·한도나 접수처를 확정해서 안내하기는 어려워요. 먼저 해당 상품의 공식 안내에서 신청 대상, 필요한 서류, 신청 경로 순서로 확인해 보세요. 실제 소득·재산 금액이나 계좌번호는 채팅에 적지 않으셔도 됩니다."
         # 미검증 답변뿐 아니라 후속 질문에 섞인 공고 주장도 그대로 노출하지 않는다.
         if proposal:
             questions = ["제안한 프로필 변경 내용이 맞나요? 맞으면 화면에서 저장할 항목을 선택하고 승인해 주세요."]
@@ -352,16 +372,19 @@ def chat(body: ChatRequest, user: CurrentUser):
             if source.source_url:
                 answer += f"\n원문: {source.source_url}"
     # AI가 저장 완료라고 잘못 말해도 응답에 서버의 실제 처리 상태를 분명히 표시한다.
-    answer += "\n\n프로필은 아직 변경되지 않았습니다. 변경안이 있으면 내용을 확인한 뒤 별도로 승인하세요.\n" + NOTICE
-    if body.use_rag:
+    if proposal:
+        answer += "\n\n프로필은 아직 변경되지 않았습니다. 변경안이 있으면 내용을 확인한 뒤 별도로 승인하세요."
+    if support_question:
+        answer += "\n" + NOTICE
+    if use_evidence:
         answer += "\n" + RAG_NOTICE
     stored_answer = "\n".join([answer, *questions])
     try:
         saved = chat_db.create_chat(user.id, message, stored_answer, proposal.model_dump(mode="json") if proposal else None, [source.model_dump(mode="json") for source in sources])
     except APIError as error:
         _db_error(error)
-    warnings = [NOTICE, *rag_warnings]
-    if body.use_rag:
+    warnings = ([NOTICE] if support_question else []) + rag_warnings
+    if use_evidence:
         warnings.append(RAG_NOTICE)
     if message != body.message:
         warnings.append("일부 개인정보 형태를 가린 내용으로 상담·저장했습니다.")
@@ -370,7 +393,7 @@ def chat(body: ChatRequest, user: CurrentUser):
     return ChatResponse(
         chat_id=saved["id"], answer=answer, follow_up_questions=questions,
         profile_proposal=proposal, warnings=warnings, sources=sources, rag_status=rag_status,
-        next_action=f"POST /chat/{saved['id']}/profile/confirm" if proposal else "정보를 더 대화하거나 POST /recommend/로 현재 프로필의 추천을 확인하세요.",
+        next_action=f"POST /chat/{saved['id']}/profile/confirm" if proposal else ("정보를 더 대화하거나 POST /recommend/로 현재 프로필의 추천을 확인하세요." if support_question else "편하게 대화를 이어가세요."),
     )
 
 
