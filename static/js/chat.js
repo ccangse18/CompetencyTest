@@ -27,7 +27,7 @@
   let epoch = 0, userId = null, profile = null, known = false, rows = [], page = 1, total = 0, busy = false;
   const uncertain = new Set();
   function element(tag, text, className) { const node = document.createElement(tag); if (text != null) node.textContent = text; if (className) node.className = className; return node; }
-  function notice(text, error = false) { $("chat-status").textContent = text; $("chat-status").className = error ? "notice notice-error" : "notice"; $("chat-status").hidden = !text; }
+  function notice(text, error = false) { for (const id of ["chat-status", "chat-modal-status"]) { const node=$(id); if(!node)continue; node.textContent=text; node.className=error ? "notice notice-error" : "notice"; node.hidden=!text; } }
   function controls() {
     $("chat-form").querySelectorAll("textarea,input,button").forEach(node => { node.disabled = busy || page !== 1 || !userId; });
     $("chat-send").textContent = busy ? "처리 중…" : "상담 보내기";
@@ -142,7 +142,7 @@
     $("chat-message").value = ""; $("chat-character-count").textContent = "0 / 2000"; notice(""); renderProfile(); render();
     $("chat-workspace").hidden = !nextId; $("chat-auth-gate").hidden = Boolean(nextId);
     $("chat-gate-title").textContent = state.status === "loading" ? "로그인 확인 중" : state.status === "unavailable" ? "로그인 상태를 확인하지 못했습니다" : "로그인이 필요합니다";
-    if (nextId && window.ChatModal?.isOpen()) load();
+    if (nextId && (document.body.dataset.page === "chat" || window.ChatModal?.isOpen())) load();
   }
   $("chat-form").addEventListener("submit",async event => {
     event.preventDefault(); const message = $("chat-message").value.trim(); if (busy || page !== 1 || !userId || !message) return;
@@ -158,12 +158,12 @@
   $("history-refresh").addEventListener("click",() => load(page));
   $("history-prev").addEventListener("click",() => load(page-1)); $("history-next").addEventListener("click",() => load(page+1)); $("return-latest").addEventListener("click",() => load(1));
   $("chat-auth-retry").addEventListener("click",() => api.refreshAuth());
-  document.querySelectorAll("[data-chat-prompt]").forEach(button => button.addEventListener("click",() => { $("chat-message").value = button.dataset.chatPrompt; $("chat-message").dispatchEvent(new Event("input")); $("chat-message").focus(); }));
+  document.querySelectorAll("[data-chat-prompt]").forEach(button => button.addEventListener("click",() => { $("chat-message").value = button.dataset.chatPrompt; $("chat-message").dispatchEvent(new Event("input")); window.ChatModal?.open(); $("chat-message").focus(); }));
   document.addEventListener("supporton:chat-open",()=>{if(userId&&!busy)load(page);});
-  document.addEventListener("supporton:profile-changed",()=>{if(userId&&!busy&&window.ChatModal?.isOpen())load(page);});
+  document.addEventListener("supporton:profile-changed",()=>{if(userId&&!busy&&(document.body.dataset.page === "chat" || window.ChatModal?.isOpen()))load(page);});
   document.addEventListener("supporton:intake-review",event=>{
     if(!userId)return;const result=event.detail;
-    rows.unshift({...result,id:result.chat_id,question:"질문형 상담 답변 검토"});rows=rows.slice(0,10);page=1;total++;notice("답변 검토 기록을 만들었습니다. 아래 변경안에서 저장할 항목을 선택하고 승인하세요.");render();
+    rows.unshift({...result,id:result.chat_id,question:"질문형 상담 답변 검토"});rows=rows.slice(0,10);page=1;total++;notice("답변 검토 기록을 만들었습니다. 상담 페이지의 변경안에서 저장할 항목을 선택하고 승인하세요.");render();
   });
   document.addEventListener("supporton:auth",event => authChanged(event.detail)); authChanged(api.getAuthState());
 })();

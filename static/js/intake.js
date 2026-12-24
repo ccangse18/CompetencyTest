@@ -21,8 +21,8 @@
     if(paused){
       box.append(el("p",data.profile ? "저장된 프로필을 참고해 상담합니다. 궁금한 지원을 말씀해 주세요. 필요한 정보가 부족하면 대화 중 한 가지씩 여쭤보고, 새 정보는 변경안을 승인한 경우에만 저장합니다." : "원하는 지원을 편하게 말씀해 주세요. 새 정보는 변경안을 확인한 뒤 저장할 수 있습니다."));
       const examples=(data.profile?.interests||[]).slice(0,3);
-      examples.forEach(topic=>button(box,`${topic} 지원 상담하기`,()=>{const input=$("chat-message");input.value=`${topic} 지원 중 제 상황에 맞는 정보를 알고 싶어요.`;input.dispatchEvent(new Event("input"));input.focus();}));
-      button(box,"대화 입력하기",()=>$("chat-message").focus(),"button button-primary");
+      examples.forEach(topic=>button(box,`${topic} 지원 상담하기`,()=>{const input=$("chat-message");input.value=`${topic} 지원 중 제 상황에 맞는 정보를 알고 싶어요.`;input.dispatchEvent(new Event("input"));window.ChatModal?.open();input.focus();}));
+      button(box,"대화 입력하기",()=>{window.ChatModal?.open();$("chat-message").focus();},"button button-primary");
       button(box,"선택 문답으로 정보 보완하기",()=>{paused=false;position=0;render();});return;
     }
     const specs=remaining(data.definitions,data.profile,answers,skipped);
@@ -58,6 +58,6 @@
     const row=el("div",null,"button-row");if(position>0)button(row,"이전 질문",()=>{position--;render();});button(row,"모르겠어요·건너뛰기",()=>{delete answers[spec.field];skipped.add(spec.field);render();});button(row,"지금까지 답변 확인",()=>{reviewing=true;render();});button(row,"자유롭게 대화하기",()=>{paused=true;render();});box.append(row);
   }
   async function load(){if(!user)return;const ticket=++epoch;busy=true;data=null;answers={};skipped.clear();position=0;reviewing=false;paused=false;render();try{const result=await api.apiRequest("/intake/me",{authenticated:true});if(ticket===epoch){data=result;paused=preferConversation(result.profile);}}catch{}finally{if(ticket===epoch){busy=false;render();}}}
-  function auth(state){const id=state.status==="authenticated"?state.user.id:null;if(id&&id===user)return;epoch++;user=id;data=null;answers={};skipped.clear();paused=false;busy=false;render();if(id && window.ChatModal?.isOpen())load();}
-  document.addEventListener("supporton:auth",event=>auth(event.detail));document.addEventListener("supporton:profile-saved",()=>load());document.addEventListener("supporton:chat-open",()=>{if(user&&!data&&!busy)load();});document.addEventListener("supporton:profile-changed",()=>{data=null;if(window.ChatModal?.isOpen())load();});auth(api.getAuthState());
+  function auth(state){const id=state.status==="authenticated"?state.user.id:null;if(id&&id===user)return;epoch++;user=id;data=null;answers={};skipped.clear();paused=false;busy=false;render();if(id && (document.body.dataset.page === "chat" || window.ChatModal?.isOpen()))load();}
+  document.addEventListener("supporton:auth",event=>auth(event.detail));document.addEventListener("supporton:profile-saved",()=>load());document.addEventListener("supporton:chat-open",()=>{if(user&&!data&&!busy)load();});document.addEventListener("supporton:profile-changed",()=>{data=null;if((document.body.dataset.page === "chat" || window.ChatModal?.isOpen()))load();});auth(api.getAuthState());
 })();

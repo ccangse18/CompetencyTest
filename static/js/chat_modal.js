@@ -14,12 +14,9 @@
   closeButton.addEventListener("click",close);
   dialog.addEventListener("click",event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();});
   document.addEventListener("click",event=>{
-    const trigger=event.target.closest?.('[data-open-chat], a[href="/chat"]');if(!trigger)return;
+    const trigger=event.target.closest?.('[data-open-chat]');if(!trigger)return;
     if(trigger.tagName==="A"&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||trigger.target==="_blank"))return;
     event.preventDefault();open({prompt:trigger.dataset.chatPrompt});
   });
   window.ChatModal=Object.freeze({open,close,isOpen:()=>dialog.open});
-  // /chat의 이전 북마크와 로그인 복귀 URL은 모달 자동 열기로 호환한다.
-  const ready=()=>{if(document.body.dataset.page==="chat")open();};
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready,{once:true});else ready();
 })();

@@ -19,6 +19,12 @@ def render_page(filename: str, title: str, page: str) -> HTMLResponse:
     # filename은 아래 라우터의 고정값만 사용한다. 사용자 입력으로 파일을 열지 않는다.
     layout = Template((TEMPLATE_DIR / "layout.html").read_text(encoding="utf-8"))
     content = (TEMPLATE_DIR / filename).read_text(encoding="utf-8")
+    workspace = (TEMPLATE_DIR / "chat_workspace.html").read_text(encoding="utf-8")
+    if page == "chat":
+        content = content.replace("$chat_workspace", workspace)
+    else:
+        # 다른 화면에서는 공통 입력창이 사용하는 상담 상태만 보이지 않게 준비한다.
+        content += '<div hidden>' + workspace + "</div>"
     return HTMLResponse(layout.substitute(title=escape(title), page=page, content=content, chat_modal=(TEMPLATE_DIR / "chat_modal.html").read_text(encoding="utf-8")))
 
 

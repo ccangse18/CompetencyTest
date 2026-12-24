@@ -14,4 +14,4 @@ test('프로필 없는 첫 방문에는 질문을 자동 표시한다',async()=>
 
 test('다른 페이지에서도 전역 모달 상담 모듈을 사용',async()=>{const ui=harness({interests:['주거']});ui.document.body.dataset.page='home';let calls=0;ui.api.apiRequest=async()=>{calls++;return{profile:{interests:['주거']},definitions:[]};};ui.fire('supporton:auth',{status:'authenticated',user:{id:'fake'}});await tick();assert.equal(calls,1);});
 
-test('닫힌 전역 모달은 로그인만으로 질문 API를 호출하지 않는다',async()=>{const ui=harness({interests:['주거']},false);let calls=0;ui.api.apiRequest=async()=>{calls++;return{profile:{interests:['주거']},definitions:[]};};ui.fire('supporton:auth',{status:'authenticated',user:{id:'fake'}});await tick();assert.equal(calls,0);ui.fire('supporton:chat-open');await tick();assert.equal(calls,1);});
+test('닫힌 전역 모달은 로그인만으로 질문 API를 호출하지 않는다',async()=>{const ui=harness({interests:['주거']},false);ui.document.body.dataset.page="home";let calls=0;ui.api.apiRequest=async()=>{calls++;return{profile:{interests:['주거']},definitions:[]};};ui.fire('supporton:auth',{status:'authenticated',user:{id:'fake'}});await tick();assert.equal(calls,0);ui.fire('supporton:chat-open');await tick();assert.equal(calls,1);});

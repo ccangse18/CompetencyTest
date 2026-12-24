@@ -156,7 +156,7 @@ button:disabled,textarea:disabled { cursor:not-allowed; }
 #profile-workspace { display:grid; gap:20px; }
 /* 전역 상담창: 페이지 상담 입력 영역은 제거하고 이 모달 하나만 사용한다. */
 .ai-chat-launcher { position:fixed; right:24px; bottom:24px; z-index:30; box-shadow:0 5px 22px #123c3440; }
-.ai-chat-dialog { width:min(1180px,calc(100vw - 48px)); max-width:none; height:min(900px,calc(100dvh - 48px)); max-height:calc(100dvh - 48px); padding:0; border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--background,#f5f7fa); overflow:hidden; box-shadow:0 20px 90px #071c294d; }
+.ai-chat-dialog { width:min(720px,calc(100vw - 48px)); max-width:none; height:auto; max-height:calc(100dvh - 48px); padding:0; border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--background,#f5f7fa); overflow:hidden; box-shadow:0 20px 90px #071c294d; }
 .ai-chat-dialog[open] { display:flex; flex-direction:column; }
 .ai-chat-dialog::backdrop { background:rgb(12 24 32 / 60%); backdrop-filter:blur(4px); }
 .chat-modal-open { overflow:hidden; }

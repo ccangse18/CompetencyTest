@@ -1,45 +1,7 @@
 <dialog id="ai-chat-dialog" class="ai-chat-dialog" aria-labelledby="ai-chat-title" aria-describedby="ai-chat-description">
-  <header class="ai-chat-header"><div><p class="eyebrow">지원ON 상담</p><h2 id="ai-chat-title">AI와 상담하기</h2><p id="ai-chat-description" class="small-text">저장된 내 정보를 참고해 대화합니다. 변경안은 승인 후에만 저장합니다.</p></div><button id="ai-chat-close" class="button button-secondary" type="button" autofocus aria-label="AI 상담창 닫기">닫기 ×</button></header>
+  <header class="ai-chat-header"><div><p class="eyebrow">지원ON 상담</p><h2 id="ai-chat-title">상담할 내용</h2><p id="ai-chat-description" class="small-text">질문을 보내면 AI 상담 페이지에 답변과 프로필 변경안이 표시됩니다.</p></div><button id="ai-chat-close" class="button button-secondary" type="button" autofocus aria-label="AI 상담창 닫기">닫기 ×</button></header>
   <div class="ai-chat-body">
-<section id="chat-auth-gate" class="panel" aria-labelledby="chat-gate-title">
-  <h2 id="chat-gate-title">로그인이 필요합니다</h2>
-  <p id="chat-gate-message">상담과 프로필은 본인 계정으로만 관리합니다.</p>
-  <div class="button-row">
-    <a class="button button-primary" href="/login?next=chat">로그인하고 상담하기</a>
-    <button id="chat-auth-retry" class="button button-secondary" type="button">로그인 상태 다시 확인</button>
-  </div>
-</section>
-<section id="chat-workspace" class="chat-workspace" hidden>
-  <aside class="chat-sidebar" aria-label="나의 정보와 상담 기록">
-    <section class="panel" aria-labelledby="profile-summary-title">
-      <h2 id="profile-summary-title">나의 프로필</h2>
-      <p id="profile-summary-note" class="small-text">정보를 확인하고 있습니다.</p>
-      <a href="/profile">내 정보 수정·삭제</a>
-      <dl id="profile-summary" class="profile-summary"></dl>
-    </section>
-    <section class="panel" aria-labelledby="chat-history-title">
-      <div class="section-toolbar"><h2 id="chat-history-title">상담 기록</h2><button id="history-refresh" type="button" class="text-button">새로고침</button></div>
-      <p id="history-note" class="small-text" aria-live="polite"></p>
-      <ul id="chat-history-list" class="history-list"></ul>
-      <div class="history-pagination">
-        <button id="history-prev" type="button" class="button button-small button-secondary" disabled>더 최근 기록</button>
-        <button id="history-next" type="button" class="button button-small button-secondary" disabled>이전 기록</button>
-      </div>
-    </section>
-  </aside>
-  <div class="chat-main">
-    <div id="chat-status" class="notice" role="status" aria-live="polite" hidden></div>
-    <div id="older-history-note" class="notice" hidden><p>이전 기록을 보고 있습니다. 대화를 이어가려면 최근 기록으로 돌아오세요.</p><button id="return-latest" class="button button-small button-secondary" type="button">최근 상담으로 돌아가기</button></div>
-    <section id="intake-panel" class="panel" aria-labelledby="intake-title"><h2 id="intake-title">필요한 지원을 함께 찾아볼게요</h2><div id="intake-content" aria-live="polite"></div></section>
-    <section class="panel conversation-panel" aria-labelledby="conversation-title">
-      <h2 id="conversation-title">나의 상담</h2>
-      <div id="chat-conversation"></div>
-      <div id="chat-empty" class="chat-empty">
-        <p><strong>지금 어떤 지원이 필요한가요?</strong></p>
-        <p>지역과 관심 있는 지원 분야를 편하게 알려주세요. 아직 프로필이 없어도 시작할 수 있습니다.</p>
-        <button class="button button-small button-secondary" type="button" data-chat-prompt="나의 상황에 맞는 지원사업을 찾고 싶어요.">지원사업 찾기</button>
-      </div>
-    </section>
+    <div id="chat-modal-status" class="notice" role="status" aria-live="polite" hidden></div>
     <form id="chat-form" class="panel composer" aria-label="상담 메시지 보내기">
       <label for="chat-message">상담할 내용</label>
       <textarea id="chat-message" name="message" rows="4" maxlength="2000" required aria-describedby="chat-message-help" placeholder="예: 부산에 살고 주거·교육·다문화 지원이 궁금해요."></textarea>
@@ -51,8 +13,7 @@
       <button id="chat-send" class="button button-primary" type="submit">상담 보내기</button>
       <p class="field-help">답변 생성에 시간이 걸릴 수 있습니다. 전송 중에는 다시 누르지 않아도 됩니다.</p>
     </form>
-  </div>
-</section>
+<p class="small-text">상담 전송은 로그인 후 이용할 수 있습니다.</p><p><a href="/chat">AI 상담 페이지에서 답변·변경안 확인하기</a></p>
   </div>
 </dialog>
-<button id="ai-chat-launcher" class="button button-primary ai-chat-launcher" type="button" data-open-chat aria-haspopup="dialog" aria-controls="ai-chat-dialog">AI 상담하기</button>
+<button id="ai-chat-launcher" class="button button-primary ai-chat-launcher" type="button" data-open-chat aria-haspopup="dialog" aria-controls="ai-chat-dialog">상담할 내용 입력하기</button>

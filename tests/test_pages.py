@@ -78,6 +78,16 @@ class PageTests(unittest.TestCase):
                 self.assertLess(html.index('id="chat-form"'), html.index('</dialog>'))
                 self.assertIn('id="ai-chat-close"', html)
 
+    def test_chat_page_keeps_workspace_outside_input_dialog(self):
+        html = self.client.get("/chat").text
+        dialog = html[html.index('<dialog'):html.index('</dialog>')]
+        self.assertIn('id="chat-form"', dialog)
+        for element in ['intake-panel', 'chat-conversation', 'profile-summary', 'chat-history-list']:
+            self.assertNotIn('id="' + element + '"', dialog)
+            self.assertIn('id="' + element + '"', html[:html.index('<dialog')])
+        self.assertIn('AI와 상담하기', html)
+        self.assertIn('href="/chat" data-nav="chat"', html)
+
     @patch("src.app.auth_app.auth_api.sign_up")
     def test_signup_api_and_page_routes_do_not_collide(self, signup):
         signup.return_value = SimpleNamespace(user=SimpleNamespace(id="11111111-1111-4111-8111-111111111111", email="test@example.com"), session=None)

@@ -3,7 +3,7 @@
   <p class="muted">추천 점수는 관련도이며 선정 확률이나 신청자격 판정이 아닙니다.</p>
   <section id="recommend-gate" class="panel"><h2 id="recommend-gate-title">로그인이 필요합니다</h2><a class="button button-primary" href="/login?next=recommendations">로그인하고 추천받기</a><button id="recommend-auth-retry" class="button button-secondary" type="button">로그인 상태 다시 확인</button></section>
   <div id="recommend-workspace" hidden>
-    <section class="panel"><h2>현재 프로필로 추천받기</h2><p id="recommend-profile" class="small-text"></p><a href="/chat" data-open-chat aria-haspopup="dialog" aria-controls="ai-chat-dialog">AI 상담에서 프로필 보완하기</a>
+    <section class="panel"><h2>현재 프로필로 추천받기</h2><p id="recommend-profile" class="small-text"></p><a href="/chat">AI 상담에서 프로필 보완하기</a>
       <form id="recommend-form"><label for="recommend-source">지원 종류</label><select id="recommend-source"><option value="">전체 지원</option><option value="welfare_central">생활·복지 지원</option><option value="bizinfo">창업·기업 지원</option></select><label for="recommend-limit">추천 개수</label><select id="recommend-limit"><option value="5">5개</option><option value="10">10개</option></select>
         <label class="checkbox-label"><input id="recommend-ai" type="checkbox">Gemini 설명도 함께 받기</label><p class="field-help">점수는 조건으로 계산하며, 선택하면 Gemini가 추천 이유 설명을 보완합니다. 생성 결과는 추천 이력에 저장됩니다.</p>
         <button id="recommend-submit" class="button button-primary" type="submit" disabled>맞춤 추천받기</button>
