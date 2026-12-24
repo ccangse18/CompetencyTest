@@ -10,3 +10,7 @@ outputs/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+node_modules/
+.tools/
+static/landing-src/.build/
