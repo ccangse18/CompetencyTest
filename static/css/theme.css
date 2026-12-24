@@ -190,3 +190,76 @@ blockquote { color:#516a60; background:#e9efeb; border-color:#91b3a2; }
 .ai-chat-launcher { border-radius:12px; color:#fff; box-shadow:0 5px 25px #1a4c3f25; }
 .site-footer { border-top:1px solid #d4e0dd; background:#e8eeed; color:#5c707d; }
 @media(max-width:800px) { .header-inner { width:calc(100% - 32px); } .ai-chat-dialog { border-radius:0; border:0; } .auth-intro,.auth-panel { padding:26px; } }
+/* 편집형 타이포그래피와 얇은 선을 모든 기능 화면에 공통 적용한다. */
+:root { --ink:#2b443d; --muted:#61766f; --primary:#326b53; --line:#d4dfd4; --surface:#fcfdfbcc; --bg:#f1f4ed; --soft:#e8efdf; }
+body { background:radial-gradient(ellipse at 92% 0,#e0eadb55,transparent 50%),var(--bg); }
+.site-header { background:#f8faf5ed; border-bottom:1px solid #d7e1d3; }
+.header-inner { min-height:90px; width:min(1200px,calc(100% - 64px)); }
+.brand { color:#2d4a3b; letter-spacing:-1px; }
+.brand::before { border-radius:15px 15px 3px 15px; background:#3a7458; box-shadow:inset -7px -7px 0 #a3bea0; }
+.site-nav a { border-radius:0; position:relative; background:transparent; }
+.site-nav a:hover,.site-nav a[aria-current="page"] { color:#2d6048; background:transparent; }
+.site-nav a[aria-current="page"]::after { content:""; position:absolute; height:2px; background:#668c61; bottom:2px; left:12px; right:12px; }
+.main-content { width:min(1200px,calc(100% - 64px)); padding-top:52px; }
+.main-content > section > h1,.page-intro h1 { font-size:clamp(34px,4vw,50px); font-weight:650; line-height:1.3; color:#2b443d; letter-spacing:-2px; }
+.page-intro { padding-bottom:34px; margin-bottom:34px; }
+.main-content > section > .eyebrow,.page-intro .eyebrow { font-size:13px; margin-bottom:14px; color:#6d8570; }
+.main-content > section > h1 + p,.page-intro > p:not(.eyebrow) { font-size:17px; max-width:780px; line-height:1.9; }
+.panel,.recommendation-card { border-radius:17px; border-color:#d4dfd4; background:#fcfdfbcc; box-shadow:0 4px 20px #294b3503; }
+.panel h2,.recommendation-card h2 { font-weight:650; color:#304e40; }
+.panel h2 { font-size:24px; letter-spacing:-.8px; }
+.button { border-radius:9px; font-weight:600; }
+.button-primary { color:white; background:#326b53; border-color:#326b53; }
+.button-primary:hover { background:#28593f; border-color:#28593f; }
+.button-secondary { background:#ffffff90; border-color:#b8cbb9; color:#365b47; }
+input,select,textarea,#profile-inputs input,#profile-inputs select,.admin-fields input,.admin-fields select,#program-search input,#program-search select { border-color:#b8cbba; border-radius:9px; }
+:focus-visible { outline-color:#447b58; }
+.auth-intro { background:linear-gradient(135deg,#e0ead8,#eef3e8); border-color:#cadac2; padding:38px; }
+.auth-intro h1 { font-size:42px; font-weight:650; letter-spacing:-2px; }
+.chat-workspace { gap:30px; grid-template-columns:280px minmax(0,1fr); }
+.chat-sidebar .panel { padding:25px; }
+.chat-sidebar .panel h2 { font-size:20px; }
+.profile-summary { display:grid; grid-template-columns:1fr 1.2fr; gap:10px; }
+.profile-summary dt { margin:0; font-size:14px; font-weight:500; }
+.profile-summary dd { margin:0; font-size:15px; color:#35513f; }
+#intake-panel { border-top:3px solid #92ac7e; background:linear-gradient(130deg,#f1f6e9,#fcfdfb); }
+.change-card { border-radius:12px; border-color:#d2dfca; background:#f5f8f0; }
+#profile-edit legend { font-size:24px; font-weight:650; margin-bottom:14px; }
+.recommendation-card { padding:28px; border-left:3px solid #b1c8a1; }
+.recommendation-card:hover { border-color:#91af83; box-shadow:0 12px 30px #294b3508; }
+.recommendation-card h2,.recommendation-card h3 { line-height:1.55; }
+#programs-count { font-size:15px; color:#6a806e; letter-spacing:.02em; }
+#program-search { padding:28px; border-color:#cddcc9; }
+.ai-chat-dialog { background:#f1f4ed; border-color:#c3d3be; border-radius:18px; }
+.ai-chat-header { background:#f8faf5; padding:24px 28px; }
+.ai-chat-header h2 { font-weight:650; letter-spacing:-.8px; }
+.ai-chat-body { padding:26px; }
+.ai-chat-launcher { border-radius:40px; padding-inline:23px; box-shadow:0 8px 24px #294d3520; }
+.modal-chat-record .user-message { background:#e3edde; color:#36563e; border-color:#ccddc6; }
+blockquote { background:#eaf0e3; color:#58704f; border-color:#9bb58b; }
+.site-footer { background:#e7eddf; border-color:#cfddc5; }
+@media(max-width:1100px) { .header-inner { padding-block:15px 10px; } }
+@media(max-width:800px) { .header-inner,.main-content { width:calc(100% - 36px); } .header-inner { min-height:76px; } .main-content { padding-top:30px; } .main-content > section > h1,.page-intro h1 { font-size:34px; letter-spacing:-1.5px; } .chat-workspace { grid-template-columns:1fr; gap:20px; } .profile-summary { gap:10px 15px; } .auth-intro { padding:28px; } .auth-intro h1 { font-size:34px; } .panel h2 { font-size:22px; } #program-search { padding:22px; } .ai-chat-dialog { border:0; border-radius:0; } .ai-chat-header { padding:18px; } .ai-chat-body { padding:18px; } }
+
+/* Tailwind container 유틸리티가 홈의 공통 헤더/푸터 폭만 바꾸지 않게 한다. */
+.container { max-width:none; }
+/* 카드 경계: 위쪽의 짧은 그림자와 아래쪽의 넓은 그림자로 깊이를 나눈다. */
+:root { --surface:#fff; --card-edge:#d0dccf; --shadow-card:0 2px 5px #233f2e0a,0 12px 30px #233f2e12; --shadow-card-hover:0 4px 10px #233f2e0d,0 18px 38px #233f2e1c; --shadow-inset-card:0 1px 3px #233f2e08,0 4px 10px #233f2e08; }
+.panel,.recommendation-card,.auth-panel,#program-search { background-color:#fff; border-color:var(--card-edge); box-shadow:var(--shadow-card); }
+.recommendation-card:hover { box-shadow:var(--shadow-card-hover); border-color:#96b38b; }
+.auth-intro { box-shadow:var(--shadow-card); }
+.chat-sidebar,.chat-main,#profile-workspace,#admin-workspace,#recommend-workspace { gap:26px; }
+#intake-panel { box-shadow:var(--shadow-card); }
+.change-card { background:#f8faf5; border-color:#ccdbc6; box-shadow:var(--shadow-inset-card); margin-block:16px; }
+.change-row { background:#fff; border:1px solid #dde6d7; border-radius:10px; padding:16px; margin-block:12px; box-shadow:0 2px 6px #233f2e06; }
+.admin-fields > div,#profile-inputs > div { background:#f8faf6; border:1px solid #dce5d8; border-radius:11px; padding:16px; box-shadow:0 2px 6px #233f2e06; }
+.notice { box-shadow:0 2px 7px #233f2e08; }
+.history-item { background:#fff; box-shadow:var(--shadow-inset-card); border-color:#d1ddcc; }
+#history-view-list [aria-pressed="true"] { box-shadow:0 0 0 1px #8caa7f,0 4px 12px #233f2e0d; }
+.ai-chat-dialog { box-shadow:0 10px 30px #172d3026,0 32px 85px #172d3047; }
+.ai-chat-header { box-shadow:0 3px 10px #233f2e09; position:relative; z-index:2; }
+.ai-chat-dialog .composer { box-shadow:0 -2px 8px #233f2e06,0 5px 15px #233f2e0c; background:#fff; }
+.modal-chat-record { background:#ffffffd9; border:1px solid #d8e2d2; border-radius:14px; padding:18px; margin-block:16px; box-shadow:var(--shadow-inset-card); }
+.modal-chat-record .user-message { box-shadow:0 2px 5px #233f2e08; }
+#history-view-detail:not(:empty) { background:white; border:1px solid #d4e0cf; padding:22px; border-radius:12px; box-shadow:var(--shadow-inset-card); }
+@media(max-width:800px) { :root { --shadow-card:0 2px 4px #233f2e0a,0 8px 20px #233f2e12; --shadow-card-hover:0 3px 7px #233f2e0d,0 12px 26px #233f2e18; } .modal-chat-record { padding:15px; margin-block:13px; } #history-view-detail:not(:empty) { padding:18px; } }

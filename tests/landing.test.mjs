@@ -17,6 +17,10 @@ test('React 랜딩: 분야 선택·검색 링크·인증 CTA·해제',async()=>{
  await act(async()=>root.render(React.createElement(Landing)));
  assert.equal(document.querySelector('h1').textContent,'나에게 필요한 지원을,대화에서 찾아보세요.');
  assert.equal(document.querySelectorAll('.bento-card').length,5);
+ const mapEducation=[...document.querySelectorAll('.map-topic')].find(button=>button.textContent==='교육');
+ await act(async()=>mapEducation.dispatchEvent(new window.MouseEvent('click',{bubbles:true})));
+ assert.equal(mapEducation.getAttribute('aria-pressed'),'true');
+ assert.equal(document.querySelector('.map-search-link').getAttribute('href'),'/programs?keyword='+encodeURIComponent('교육'));
  const education=[...document.querySelectorAll('.category-tab')].find(button=>button.textContent==='교육');
  await act(async()=>education.dispatchEvent(new window.MouseEvent('click',{bubbles:true})));
  assert.equal(education.getAttribute('aria-pressed'),'true');
