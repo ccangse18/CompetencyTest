@@ -10,10 +10,10 @@ UI UX Pro Max의 `public service mobile accessible --design-system` 결과는 Ac
 
 ## 토큰
 - Ink `#173c3a`: 제목·본문, 차분한 녹색 먹색
-- Primary `#176b57`: 상담·저장·검색의 주 행동
+- Primary `#164d49`: 상담·저장·검색의 주 행동
 - Background `#f3f6f5`: 밝은 중립 회백색
 - Surface `#ffffff`: 카드/입력 표면
-- Accent `#e9b85f`: 보조 안내의 작은 따뜻한 강조
+- Accent `#e5b38e`: 보조 안내의 작은 따뜻한 강조
 - Muted `#556f6a`: 설명, 일반 텍스트 4.5:1 목표
 - 본문 17px/1.75, 보조 본문 15px, 모바일 제목 36–42px/1.25. 장식 라벨은 최소화한다.
 - 조작 높이 48–56px, 간격 최소 8px, 카드 반경 18–22px. 카드와 내부 요소의 그림자는 서로 다른 깊이로 구분한다.
@@ -27,3 +27,13 @@ UI UX Pro Max의 `public service mobile accessible --design-system` 결과는 Ac
 
 ## 접근성과 검증
 시맨틱 링크/버튼/탐색, aria-expanded/pressed, 키보드 포커스·Esc 닫기, safe-area, reduced-motion, 320–1440px 대응. 실제 데이터/키는 테스트에 사용하지 않는다.
+
+
+## 승인된 로고 — 2번 ‘지원을 켜다’
+사용자가 고른 글자 중심 워드마크를 적용했다. ‘지원’ 한글과 굵은 ON을 하나의 이름으로 읽게 하고, O 위의 살구색 점으로 켜짐/따뜻한 연결을 표현한다. 별도 문 모양/잎사귀 심벌은 사용하지 않는다.
+- 기본: static/brand/wordmark.svg
+- 어두운 배경용: static/brand/wordmark-reverse.svg
+- 파비콘: static/brand-mark.svg (ON 모노그램)
+- 청록 #164D49 / 회백 #F3F6F5 / 세이지 #E1ECE8 / 살구 #E5B38E
+- 헤더: 데스크톱 150px, 모바일 134px. 고정 크기로 로고 로딩 시 레이아웃 이동을 방지한다.
+- 한글은 외부 폰트 요청 없이 시스템 한글 글꼴로 렌더링하고 ON은 SVG 도형으로 그린다.

@@ -186,3 +186,27 @@ body[data-page="home"] #session-notice { margin:20px auto; max-width:1160px; }
 }
 @media(max-width:360px) { .landing-shell { padding-inline:16px; } .landing-shell .landing-hero h1 { font-size:31px; letter-spacing:-1.5px; } .map-heading { font-size:14px; } .map-sample { display:none; } .bento-card { padding:21px; } .source-strip > div { gap:10px; } .bento-privacy > div:nth-child(2) { min-width:160px; } }
 @media(prefers-reduced-motion:reduce) { .landing-shell *, .landing-shell *::before { transition:none !important; animation:none !important; transform:none !important; scroll-behavior:auto !important; } }
+
+/* 승인한 워드마크와 같은 청록·세이지·살구색 브랜딩. */
+.release-pill { background:#eaf2ef; color:#315e55; border-color:#c8dbd3; }
+.release-pill .status-dot { background:var(--accent); box-shadow:0 0 0 3px #e5b38e22; }
+.hero-glow { background:radial-gradient(ellipse at 75% 30%,#e5b38e15,transparent 55%),radial-gradient(ellipse,#dbe9e34d,transparent 72%); }
+.support-map { background:#fcfdfc; border-color:#c9dbd4; border-top-color:#8aafa3; }
+.map-discover { background:#edf3f0; border-color:#cfdfd8; }
+.map-topic { color:#315d54; border-color:#c4d8ce; }
+.map-topic[aria-pressed=true] { color:#fff; background:var(--primary); border-color:var(--primary); }
+.map-topic:hover { border-color:#719d8d; }
+.map-search-link { color:var(--primary); }
+.map-node,.map-me { color:#315d54; border-color:#cadcd2; background:#f8fbf9; }
+.map-footnote,.map-heading { color:#456d60; }
+.map-me svg { color:var(--primary); }
+.bento-match { background:#e1ece8; border-color:#c4d7ce; }
+.bento-privacy { background:#e9f1ed; border-color:#cadcd2; }
+.feature-icon { background:#e8f1ec; color:var(--primary); border-color:#cfe0d6; }
+.feature-label { color:#4a7062; }
+.privacy-orb { background:#d8e8df; color:var(--primary); border-color:#bdd3c7; }
+.step-label { background:#f9ede3; border-color:#e9c9b0; color:#734b31; }
+.final-cta { position:relative; background:#e1ece8; border-color:#c2d7cd; }
+.final-cta > .status-dot { width:10px; height:10px; background:var(--accent); box-shadow:0 0 0 5px #e5b38e22; }
+.final-cta > p,.final-cta .final-note { color:#45675c; }
+.landing-btn-primary:hover { background:#103e3b; }
