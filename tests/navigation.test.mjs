@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
+const html=await readFile('templates/layout.html','utf8');
+const source=await readFile('static/js/navigation.js','utf8');
+function setup(){const dom=new JSDOM(html,{url:'http://localhost/',runScripts:'outside-only'});let resize;dom.window.matchMedia=()=>({matches:true,addEventListener(name,fn){resize=fn;}});dom.window.eval(source);return{dom,document:dom.window.document,window:dom.window,resize:()=>resize()};}
+test('모바일 메뉴 열기·Esc 닫기·포커스 복귀와 인증용 숨김 보존',()=>{const ui=setup(),toggle=ui.document.getElementById('nav-toggle'),nav=ui.document.getElementById('primary-navigation');assert.equal(toggle.hidden,false);toggle.click();assert.equal(toggle.getAttribute('aria-expanded'),'true');assert.ok(nav.classList.contains('is-open'));assert.equal(ui.document.querySelector('[data-admin]').hidden,true);ui.document.dispatchEvent(new ui.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.equal(toggle.getAttribute('aria-expanded'),'false');assert.equal(ui.document.activeElement,toggle);assert.equal(ui.document.querySelector('.mobile-chat-action').dataset.openChat,'');assert.equal(ui.document.querySelectorAll('.mobile-nav > *').length,5);ui.dom.window.close();});
+test('외부 클릭·메뉴 링크·화면 폭 변경 후 메뉴 상태 정리',()=>{const ui=setup(),toggle=ui.document.getElementById('nav-toggle'),nav=ui.document.getElementById('primary-navigation');toggle.click();ui.document.querySelector('main').click();assert.equal(toggle.getAttribute('aria-expanded'),'false');toggle.click();const link=nav.querySelector('a');link.addEventListener('click',event=>event.preventDefault());link.click();assert.equal(nav.classList.contains('is-open'),false);toggle.click();ui.resize();assert.equal(toggle.getAttribute('aria-expanded'),'false');ui.dom.window.close();});

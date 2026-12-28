@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "vite build && node static/landing-src/prerender.mjs",
-    "test:landing": "node --test tests/landing.test.mjs"
+    "test:landing": "node --test tests/landing.test.mjs",
+    "test:frontend": "node --test tests/*.test.cjs tests/*.test.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

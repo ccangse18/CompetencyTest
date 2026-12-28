@@ -938,3 +938,16 @@ React 소스를 변경한 경우 `npm run build`로 정적 산출물을 다시 �
 ### 카드·항목 경계
 
 공통 그림자 토큰(--shadow-card/--shadow-card-hover/--shadow-inset-card)을 추가했다. 패널·공고·벤토·탐색 보드·FAQ는 배경보다 밝은 표면과 두 겹 그림자로 구분하며, 변경안/프로필/관리자 입력 항목 및 대화/기록 내부 항목은 더 약한 그림자로 층을 나눴다. 모바일은 그림자 범위를 줄이고 Hover 없이도 기본 경계가 보이게 했다. 빌드·Python 216개·React 2개 검증 통과. 실제 브라우저에서 그림자 강도는 미확인.
+
+
+### 디자인 스킬 적용 — 모바일 중심 UI
+
+사용자가 선택한 `ui-ux-pro-max`, `frontend-design`을 Codex 전역 스킬 폴더에 설치하고 지침을 읽어 적용했다. 원본은 각각 [NextLevelBuilder UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), [Anthropic Frontend Design](https://github.com/anthropics/skills/tree/main/skills/frontend-design)이다. 설치된 스킬은 다음 대화부터 자동 검색 대상에도 나타난다. 프로젝트의 최종 선택·팔레트·화면 구성은 `design-system/supporton/MASTER.md`에 기록했다. 기존 사용자 선호와 저장소 규칙을 우선한다.
+
+모바일에서는 브랜드와 메뉴 버튼을 먼저 표시하고 기존 모든 메뉴는 펼쳐서 사용할 수 있다. 화면 아래에는 홈/지원 찾기/AI 채팅/맞춤 추천/내 정보 다섯 동선을 제공한다. **AI 채팅**은 기존 공통 모달을 열며, AI 상담 페이지는 펼친 메뉴에서 이동한다. 일반 데스크톱 메뉴와 상담 버튼은 유지한다. JavaScript가 없으면 접이식 버튼을 감추고 기존 메뉴 링크를 표시한다.
+
+첫 화면은 짧은 한글 설명과 하나의 주 CTA를 중심으로 정리했다. 모바일에서 큰 연결선 장식은 감추고 관심 분야를 아이콘과 큰 버튼으로 선택한다. 카드/입력/FAQ/모달의 그림자·간격·대비는 공통 토큰으로 통일했다. 기본 글꼴은 외부 요청 없이 시스템 한글 글꼴을 사용한다. 하단 안전영역, 키보드 포커스, Esc 닫기와 모션 감소를 지원한다.
+
+검증: `npm run build`, `npm run test:frontend` (Node 61개), Python unittest 216개 통과. Chrome DevTools 375×812에서 첫 화면과 하단 메뉴 표시 확인. 실제 iOS/Android·가로 모드·전체 로그인 후 모바일 흐름은 아직 별도 확인이 필요하다. 주요 색상 토큰 대비는 본문 12.04:1/보조 4.99:1/주 버튼 6.41:1이며 모든 화면의 합성 대비를 인증한 것은 아니다. 테스트 탭과 서버는 정리했다. 사용자 데이터·Gemini·DB/API 변경 없음.
+
+기존 Python 서버 실행 후 Ctrl+F5로 새 화면을 적용한다. 소스를 바꾸면 재빌드하고, 생성된 `templates/index.html`과 `static/landing/`도 함께 반영한다.
