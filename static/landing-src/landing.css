@@ -1,5 +1,5 @@
-@import "tailwindcss/theme.css";
-@import "tailwindcss/utilities.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 @source "./Landing.jsx";
 /* React 홈도 공통 색상·버튼·그림자 기준을 사용한다. Preflight는 사용하지 않는다. */
 body[data-page="home"] .main-content { width:100%; max-width:none; padding:0; }
@@ -210,3 +210,48 @@ body[data-page="home"] #session-notice { margin:20px auto; max-width:1160px; }
 .final-cta > .status-dot { width:10px; height:10px; background:var(--accent); box-shadow:0 0 0 5px #e5b38e22; }
 .final-cta > p,.final-cta .final-note { color:#45675c; }
 .landing-btn-primary:hover { background:#103e3b; }
+
+/* 명확한 브랜드 면적: 회백 히어로, 청록 추천, 살구색 안내. */
+.landing-hero { position:relative; padding:70px 28px 55px; margin:24px -28px 0; }
+.landing-hero::before { content:""; position:absolute; z-index:-3; inset:0; border:1px solid #d1dfd9; border-radius:30px; background:linear-gradient(135deg,#edf3f1 0%,#e1ece8 100%); }
+.hero-grid { display:none; }
+.hero-glow { right:18px; top:20px; height:450px; background:radial-gradient(ellipse at 85% 15%,#e5b38e38,transparent 65%); }
+.release-pill { background:#f5e4d6; border-color:#e8cbb5; color:#724b32; }
+.release-pill .status-dot { background:#bf8a63; box-shadow:none; }
+.support-map { background:#fff; border-top:4px solid var(--primary); box-shadow:0 4px 12px #164d490a,0 20px 44px #164d4914; }
+.map-discover { background:#f3f6f5; }
+.map-me { background:#faeee4; color:#704b34; border-color:#e5c7af; }
+.map-node { background:#f5f9f7; border-color:#c5d9ce; color:#3b6758; }
+.map-discover p,.map-heading,.map-search-link { color:var(--primary); }
+.source-strip { margin-top:24px; }
+.feature-icon { background:#e1ece8; border-color:#c9dcd3; color:var(--primary); }
+.feature-label,.feature-link { color:var(--primary); }
+.bento-chat { background:#fff; }
+.bento-match { background:#164d49; border-color:#164d49; }
+.landing-shell .bento-match h3 { color:#fff; }
+.bento-match .feature-copy,.bento-match .feature-label { color:#e1ece8; }
+.bento-match .feature-link { color:#f4c7a4; }
+.bento-match .feature-icon { color:#f4c7a4; background:#ffffff12; border-color:#ffffff2b; }
+.bento-evidence { background:#f8ece2; border-color:#e5c7af; }
+.bento-evidence .feature-icon { color:#795035; background:#f1d6c0; border-color:#e6bfa0; }
+.evidence-ui { background:#fffaf6; border-color:#e4cab7; }
+.skeleton-line { background:#e6d1c1; }
+.bento-explore { background:#fff; }
+.bento-privacy { background:#e1ece8; border-color:#c4d7cd; }
+.privacy-orb { background:#f4ddcb; border-color:#e5b38e; color:#164d49; }
+.mock-chat-user { background:#e1ece8; color:#164d49; border-color:#c4d8cf; }
+.ai-avatar { background:#e1ece8; color:#164d49; }
+.category-tab.is-selected { background:#164d49; border-color:#164d49; color:#fff; }
+.final-cta { background:#f6e7db; border-color:#e5c7af; }
+.final-cta .landing-btn-primary { background:#164d49; color:#fff; }
+.final-cta > p,.final-cta .final-note { color:#72533f; }
+.how-section li { border-top-color:#e5b38e; }
+.step-label { background:#f8ece2; color:#795035; border-color:#e5c7af; }
+@media(max-width:800px) {
+ .landing-hero { padding:26px 18px 28px; margin:14px -8px 0; }
+ .landing-hero::before { border-radius:24px; }
+ .hero-glow { right:0; top:0; width:100%; height:360px; }
+ .source-strip { margin-top:20px; }
+ .support-map { background:#fff; }
+}
+@media(max-width:360px) { .landing-hero { padding-inline:14px; margin-inline:-6px; } }
